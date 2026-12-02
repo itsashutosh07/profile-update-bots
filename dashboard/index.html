@@ -1067,6 +1067,7 @@
         const TOGGLE_WORKFLOW_FILE = 'toggle-naukri-bot.yml';
         const SESSION_PAT_KEY = 'dashboard_github_pat_v1';
         const RUNS_PER_WORKFLOW = 20;
+        const SCHEDULE_TOGGLE_POLL_MS = 7500;
         const NAUKRI_RUN_WORKFLOW_NAMES = new Set([
             'Update Naukri Profile',
             'Update Naukri Profile (Scheduled)',
@@ -1259,7 +1260,7 @@
 
         async function waitForConfigState(targetEnabled, attempts = 25) {
             for (let i = 0; i < attempts; i += 1) {
-                await new Promise((resolve) => setTimeout(resolve, 2500));
+                await new Promise((resolve) => setTimeout(resolve, SCHEDULE_TOGGLE_POLL_MS));
                 try {
                     const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${NAUKRI_BOT_CONFIG_PATH}?ref=main`;
                     const response = await githubApiFetch(url);
