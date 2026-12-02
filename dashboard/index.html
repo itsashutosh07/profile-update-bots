@@ -708,6 +708,228 @@
         #visitorCount.loaded {
             opacity: 1;
         }
+
+        /* Naukri schedule toggle */
+        .bot-schedule-panel {
+            background: #2d2d2d;
+            border: 1px solid #3a3a3a;
+            border-radius: 12px;
+            padding: 20px 24px;
+            margin-bottom: 30px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+        }
+
+        .bot-schedule-info {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 200px;
+        }
+
+        .bot-schedule-title {
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: #e0e0e0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .bot-schedule-meta {
+            font-size: 0.85rem;
+            color: #9ca3af;
+        }
+
+        .bot-schedule-actions {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 52px;
+            height: 28px;
+            flex-shrink: 0;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: #4b5563;
+            border-radius: 28px;
+            transition: background-color 0.2s ease;
+            border: 1px solid #6b7280;
+        }
+
+        .toggle-slider::before {
+            position: absolute;
+            content: "";
+            height: 22px;
+            width: 22px;
+            left: 3px;
+            bottom: 2px;
+            background-color: white;
+            border-radius: 50%;
+            transition: transform 0.2s ease;
+        }
+
+        .toggle-switch input:checked + .toggle-slider {
+            background-color: #10b981;
+            border-color: #059669;
+        }
+
+        .toggle-switch input:checked + .toggle-slider::before {
+            transform: translateX(24px);
+        }
+
+        .toggle-switch input:disabled + .toggle-slider {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .schedule-pill {
+            padding: 6px 12px;
+            border-radius: 14px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            border: 1px solid transparent;
+        }
+
+        .schedule-pill.on {
+            background: rgba(16, 185, 129, 0.15);
+            color: #10b981;
+            border-color: rgba(16, 185, 129, 0.35);
+        }
+
+        .schedule-pill.off {
+            background: rgba(239, 68, 68, 0.12);
+            color: #f87171;
+            border-color: rgba(239, 68, 68, 0.35);
+        }
+
+        .schedule-pill.pending {
+            background: rgba(59, 130, 246, 0.12);
+            color: #60a5fa;
+            border-color: rgba(59, 130, 246, 0.35);
+        }
+
+        .link-btn {
+            background: transparent;
+            color: #667eea;
+            border: 1px solid rgba(102, 126, 234, 0.4);
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-family: 'Satoshi', sans-serif;
+            transition: all 0.2s ease;
+        }
+
+        .link-btn:hover {
+            background: rgba(102, 126, 234, 0.12);
+        }
+
+        .link-btn.danger {
+            color: #f87171;
+            border-color: rgba(248, 113, 113, 0.4);
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            padding: 20px;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal-card {
+            background: #2d2d2d;
+            border: 1px solid #3a3a3a;
+            border-radius: 12px;
+            max-width: 480px;
+            width: 100%;
+            padding: 24px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+        }
+
+        .modal-card h3 {
+            margin-bottom: 12px;
+            color: #e0e0e0;
+        }
+
+        .modal-card p {
+            color: #9ca3af;
+            font-size: 0.9rem;
+            margin-bottom: 12px;
+        }
+
+        .modal-card ul {
+            margin: 0 0 16px 18px;
+            color: #9ca3af;
+            font-size: 0.85rem;
+        }
+
+        .modal-card input[type="password"] {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 6px;
+            border: 1px solid #3a3a3a;
+            background: #1a1a1a;
+            color: #e0e0e0;
+            font-family: 'Satoshi', sans-serif;
+            margin-bottom: 16px;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .modal-error {
+            color: #f87171;
+            font-size: 0.85rem;
+            margin-bottom: 12px;
+            display: none;
+        }
+
+        .modal-error.visible {
+            display: block;
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
     </style>
 </head>
 <body>
@@ -730,6 +952,29 @@
                 <h1>Naukri Profile Bot</h1>
             </div>
             <p>Automated Profile Update Monitor</p>
+        </div>
+
+        <!-- Naukri schedule on/off (config/naukri-bot.json via GitHub Actions) -->
+        <p class="sr-only" id="srOnlyLiveRegion" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div class="bot-schedule-panel" id="botSchedulePanel">
+            <div class="bot-schedule-info">
+                <span class="bot-schedule-title">
+                    <img src="naukri.svg" alt="" width="24" height="24" aria-hidden="true">
+                    Naukri scheduled updates
+                </span>
+                <div class="bot-schedule-meta" id="scheduleMeta">Loading schedule status…</div>
+                <div class="bot-schedule-meta">When off, the cron workflow is disabled—no new scheduled runs appear. Manual <strong>Update Naukri Profile</strong> still works.</div>
+            </div>
+            <div class="bot-schedule-actions">
+                <span class="schedule-pill pending" id="schedulePill" aria-live="polite">…</span>
+                <label class="toggle-switch" title="Enable or pause cron-based Naukri profile updates">
+                    <input type="checkbox" id="scheduleToggle" disabled
+                           aria-label="Toggle Naukri scheduled profile updates">
+                    <span class="toggle-slider"></span>
+                </label>
+                <button type="button" class="link-btn" id="patConnectBtn">Connect GitHub token</button>
+                <button type="button" class="link-btn danger" id="patClearBtn" hidden>Sign out</button>
+            </div>
         </div>
 
         <!-- Stats Section -->
@@ -792,13 +1037,40 @@
         </div>
     </div>
 
+    <div class="modal-overlay" id="patModal" role="dialog" aria-modal="true" aria-labelledby="patModalTitle">
+        <div class="modal-card">
+            <h3 id="patModalTitle">Connect GitHub for schedule control</h3>
+            <p>Pausing or resuming cron runs updates <code>config/naukri-bot.json</code> via the <strong>Toggle Naukri Bot Schedule</strong> workflow. Only repo admins need this.</p>
+            <ul>
+                <li>Use a <strong>fine-grained</strong> personal access token for this repository only.</li>
+                <li>Permissions: <strong>Contents</strong> (read/write), <strong>Actions</strong> (read/write).</li>
+                <li>Stored in <strong>sessionStorage</strong> only — cleared when you close the tab.</li>
+            </ul>
+            <p class="modal-error" id="patModalError"></p>
+            <label for="patInput" class="sr-only">GitHub personal access token</label>
+            <input type="password" id="patInput" autocomplete="off" spellcheck="false"
+                   placeholder="github_pat_…" inputmode="text">
+            <div class="modal-actions">
+                <button type="button" class="refresh-btn" id="patSaveBtn">Save token</button>
+                <button type="button" class="link-btn" id="patCancelBtn">Cancel</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         // Configuration - Update these values
         const GITHUB_OWNER = 'itsashutosh07';
         const GITHUB_REPO = 'profile-update-bots';
-        const NAUKRI_WORKFLOW_FILE = 'update-profile.yml';
-        // Workflow-scoped runs so deploy/other workflows do not consume per_page slots
-        const API_URL = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/${NAUKRI_WORKFLOW_FILE}/runs?per_page=30`;
+        const NAUKRI_MANUAL_WORKFLOW_FILE = 'update-profile.yml';
+        const NAUKRI_SCHEDULED_WORKFLOW_FILE = 'update-naukri-scheduled.yml';
+        const NAUKRI_BOT_CONFIG_PATH = 'config/naukri-bot.json';
+        const TOGGLE_WORKFLOW_FILE = 'toggle-naukri-bot.yml';
+        const SESSION_PAT_KEY = 'dashboard_github_pat_v1';
+        const RUNS_PER_WORKFLOW = 20;
+
+        function naukriWorkflowRunsUrl(workflowFile) {
+            return `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/${workflowFile}/runs?per_page=${RUNS_PER_WORKFLOW}`;
+        }
 
         // Cache for job details to avoid repeated API calls
         const jobDetailsCache = new Map();
@@ -811,6 +1083,9 @@
         let allRuns = [];
         let currentFilter = 'all';
 
+        let scheduleBusy = false;
+        let currentScheduleEnabled = true;
+
         // Security: HTML escape function to prevent XSS
         function escapeHtml(unsafe) {
             if (typeof unsafe !== 'string') return unsafe;
@@ -820,6 +1095,318 @@
                 .replace(/>/g, "&gt;")
                 .replace(/"/g, "&quot;")
                 .replace(/'/g, "&#039;");
+        }
+
+        function githubApiFetch(url, options = {}) {
+            const headers = {
+                Accept: 'application/vnd.github+json',
+                'X-GitHub-Api-Version': '2022-11-28',
+                ...(options.headers || {}),
+            };
+            const pat = sessionStorage.getItem(SESSION_PAT_KEY);
+            if (pat) {
+                headers.Authorization = `Bearer ${pat}`;
+            }
+            return fetch(url, { ...options, headers });
+        }
+
+        function decodeGitHubFileContent(apiResponse) {
+            if (apiResponse.encoding !== 'base64' || !apiResponse.content) {
+                throw new Error('Unexpected config file encoding from GitHub');
+            }
+            const normalized = apiResponse.content.replace(/\s/g, '');
+            const binary = atob(normalized);
+            const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+            return new TextDecoder().decode(bytes);
+        }
+
+        function parseBotConfigEnabled(config) {
+            if (config && typeof config.scheduled_updates_enabled === 'boolean') {
+                return config.scheduled_updates_enabled;
+            }
+            if (config && typeof config.enabled === 'boolean') {
+                return config.enabled;
+            }
+            return true;
+        }
+
+        function updatePatButtons() {
+            const hasPat = Boolean(sessionStorage.getItem(SESSION_PAT_KEY));
+            const connectBtn = document.getElementById('patConnectBtn');
+            const clearBtn = document.getElementById('patClearBtn');
+            const toggle = document.getElementById('scheduleToggle');
+            if (connectBtn) {
+                connectBtn.textContent = hasPat ? 'Token connected' : 'Connect GitHub token';
+                connectBtn.setAttribute('aria-disabled', hasPat ? 'true' : 'false');
+            }
+            if (clearBtn) {
+                clearBtn.hidden = !hasPat;
+            }
+            if (toggle && !scheduleBusy) {
+                toggle.disabled = !hasPat;
+            }
+        }
+
+        function applyScheduleUi(enabled, config) {
+            currentScheduleEnabled = enabled;
+            const toggle = document.getElementById('scheduleToggle');
+            const pill = document.getElementById('schedulePill');
+            const meta = document.getElementById('scheduleMeta');
+            const hasPat = Boolean(sessionStorage.getItem(SESSION_PAT_KEY));
+
+            if (toggle) {
+                toggle.checked = enabled;
+                toggle.disabled = scheduleBusy || !hasPat;
+            }
+
+            if (pill) {
+                pill.className = `schedule-pill ${scheduleBusy ? 'pending' : (enabled ? 'on' : 'off')}`;
+                pill.textContent = scheduleBusy ? 'Updating…' : (enabled ? 'On — 5× daily' : 'Off — paused');
+            }
+
+            if (meta) {
+                if (config && config.updated_at) {
+                    const by = config.updated_by ? String(config.updated_by) : 'unknown';
+                    meta.textContent = `Last changed ${new Date(config.updated_at).toLocaleString()} by ${by}`;
+                } else if (scheduleBusy) {
+                    meta.textContent = 'Starting GitHub Actions workflow…';
+                } else {
+                    meta.textContent = enabled
+                        ? 'Scheduled workflow enabled — up to 5 cron runs per day.'
+                        : 'Scheduled workflow disabled — no cron runs until turned back on.';
+                }
+            }
+
+            updatePatButtons();
+
+            const region = document.getElementById('srOnlyLiveRegion');
+            if (region && !scheduleBusy) {
+                region.textContent = enabled
+                    ? 'Naukri scheduled updates are on'
+                    : 'Naukri scheduled updates are off';
+            }
+        }
+
+        async function loadBotScheduleConfig() {
+            const meta = document.getElementById('scheduleMeta');
+            try {
+                const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${NAUKRI_BOT_CONFIG_PATH}?ref=main`;
+                const response = await githubApiFetch(url);
+                if (response.status === 404) {
+                    applyScheduleUi(true, { updated_at: null, updated_by: null });
+                    if (meta) {
+                        meta.textContent = 'No config file yet — treating schedules as enabled. Push main to publish config.';
+                    }
+                    return;
+                }
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                const payload = await response.json();
+                const config = JSON.parse(decodeGitHubFileContent(payload));
+                applyScheduleUi(parseBotConfigEnabled(config), config);
+            } catch (error) {
+                if (meta) {
+                    meta.textContent = 'Could not load schedule status (config not on main yet or rate limited).';
+                }
+                const pill = document.getElementById('schedulePill');
+                if (pill) {
+                    pill.className = 'schedule-pill off';
+                    pill.textContent = 'Unknown';
+                }
+            }
+        }
+
+        async function dispatchScheduleToggle(targetEnabled) {
+            const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/${TOGGLE_WORKFLOW_FILE}/dispatches`;
+            const response = await githubApiFetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    ref: 'main',
+                    inputs: {
+                        scheduled_updates_enabled: targetEnabled ? 'true' : 'false',
+                    },
+                }),
+            });
+
+            if (response.status === 204) {
+                return;
+            }
+
+            if (response.status === 401 || response.status === 403) {
+                sessionStorage.removeItem(SESSION_PAT_KEY);
+                updatePatButtons();
+                throw new Error(
+                    'GitHub rejected the token. Create a fine-grained PAT for this repo with Contents and Actions read/write.'
+                );
+            }
+
+            let detail = '';
+            try {
+                const body = await response.json();
+                detail = body.message ? `: ${body.message}` : '';
+            } catch {
+                /* ignore parse errors */
+            }
+            throw new Error(`Could not start toggle workflow (HTTP ${response.status})${detail}`);
+        }
+
+        async function waitForConfigState(targetEnabled, attempts = 25) {
+            for (let i = 0; i < attempts; i += 1) {
+                await new Promise((resolve) => setTimeout(resolve, 2500));
+                try {
+                    const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${NAUKRI_BOT_CONFIG_PATH}?ref=main`;
+                    const response = await githubApiFetch(url);
+                    if (!response.ok) {
+                        continue;
+                    }
+                    const payload = await response.json();
+                    const config = JSON.parse(decodeGitHubFileContent(payload));
+                    if (parseBotConfigEnabled(config) === targetEnabled) {
+                        applyScheduleUi(targetEnabled, config);
+                        return;
+                    }
+                } catch {
+                    /* retry */
+                }
+            }
+            await loadBotScheduleConfig();
+        }
+
+        async function onScheduleToggleChange(event) {
+            const toggle = event.target;
+            if (scheduleBusy) {
+                return;
+            }
+
+            const targetEnabled = toggle.checked;
+            const previous = currentScheduleEnabled;
+
+            if (!sessionStorage.getItem(SESSION_PAT_KEY)) {
+                toggle.checked = previous;
+                return;
+            }
+
+            if (!targetEnabled) {
+                const ok = window.confirm(
+                    'Pause Naukri scheduled profile updates?\n\nThe scheduled workflow will be disabled (no new cron runs in Actions). Manual runs still work.'
+                );
+                if (!ok) {
+                    toggle.checked = previous;
+                    return;
+                }
+            }
+
+            scheduleBusy = true;
+            applyScheduleUi(targetEnabled, null);
+
+            try {
+                await dispatchScheduleToggle(targetEnabled);
+                await waitForConfigState(targetEnabled);
+            } catch (err) {
+                toggle.checked = previous;
+                applyScheduleUi(previous, {});
+                alert(err.message || 'Failed to update schedule.');
+            } finally {
+                scheduleBusy = false;
+                await loadBotScheduleConfig();
+            }
+        }
+
+        async function validateDashboardPat(token) {
+            const response = await fetch('https://api.github.com/user', {
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    Accept: 'application/vnd.github+json',
+                    'X-GitHub-Api-Version': '2022-11-28',
+                },
+            });
+            if (!response.ok) {
+                throw new Error('Invalid or expired token.');
+            }
+        }
+
+        function initScheduleControl() {
+            const toggle = document.getElementById('scheduleToggle');
+            const connectBtn = document.getElementById('patConnectBtn');
+            const clearBtn = document.getElementById('patClearBtn');
+            const modal = document.getElementById('patModal');
+            const saveBtn = document.getElementById('patSaveBtn');
+            const cancelBtn = document.getElementById('patCancelBtn');
+            const patInput = document.getElementById('patInput');
+            const errEl = document.getElementById('patModalError');
+
+            if (toggle) {
+                toggle.addEventListener('change', onScheduleToggleChange);
+            }
+
+            if (connectBtn && modal) {
+                connectBtn.addEventListener('click', () => {
+                    if (sessionStorage.getItem(SESSION_PAT_KEY)) {
+                        return;
+                    }
+                    patInput.value = '';
+                    errEl.classList.remove('visible');
+                    errEl.textContent = '';
+                    modal.classList.add('open');
+                    patInput.focus();
+                });
+            }
+
+            if (cancelBtn && modal) {
+                cancelBtn.addEventListener('click', () => modal.classList.remove('open'));
+            }
+
+            if (modal) {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        modal.classList.remove('open');
+                    }
+                });
+            }
+
+            if (clearBtn && toggle) {
+                clearBtn.addEventListener('click', () => {
+                    sessionStorage.removeItem(SESSION_PAT_KEY);
+                    toggle.disabled = true;
+                    updatePatButtons();
+                    loadBotScheduleConfig();
+                });
+            }
+
+            if (saveBtn && patInput && modal) {
+                saveBtn.addEventListener('click', async () => {
+                    const token = patInput.value.trim();
+                    if (!token) {
+                        errEl.textContent = 'Enter a token.';
+                        errEl.classList.add('visible');
+                        return;
+                    }
+                    saveBtn.disabled = true;
+                    try {
+                        await validateDashboardPat(token);
+                        sessionStorage.setItem(SESSION_PAT_KEY, token);
+                        patInput.value = '';
+                        modal.classList.remove('open');
+                        await loadBotScheduleConfig();
+                    } catch (e) {
+                        errEl.textContent = e.message || 'Could not validate token.';
+                        errEl.classList.add('visible');
+                    } finally {
+                        saveBtn.disabled = false;
+                    }
+                });
+            }
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && modal && modal.classList.contains('open')) {
+                    modal.classList.remove('open');
+                }
+            });
+
+            updatePatButtons();
+            loadBotScheduleConfig();
         }
 
         // Utility: Format relative time
@@ -1501,45 +2088,58 @@
             `;
 
             try {
-                const response = await fetch(API_URL);
-                updateRateLimit(response);
-                
-                if (!response.ok) {
-                    if (response.status === 403) {
-                        // Check if it's rate limit
-                        const resetTime = rateLimitReset ? new Date(rateLimitReset).toLocaleTimeString() : 'in about an hour';
-                        const minutesUntilReset = rateLimitReset ? Math.ceil((rateLimitReset - new Date()) / 60000) : 60;
-                        
-                        throw new Error(
-                            `GitHub API rate limit exceeded (60 requests/hour).\n\n` +
-                            `Rate limit resets at: ${resetTime} (in ~${minutesUntilReset} minutes)\n\n` +
-                            `Tips to avoid this:\n` +
-                            `• Don't refresh too frequently\n` +
-                            `• Avoid clicking too many cards at once\n` +
-                            `• Wait for the rate limit to reset`
-                        );
-                    }
-                    throw new Error(`API Error: ${response.status} ${response.statusText}`);
+                const workflowFiles = [NAUKRI_MANUAL_WORKFLOW_FILE, NAUKRI_SCHEDULED_WORKFLOW_FILE];
+                const responses = await Promise.all(
+                    workflowFiles.map((file) => githubApiFetch(naukriWorkflowRunsUrl(file)))
+                );
+
+                responses.forEach((response) => updateRateLimit(response));
+
+                const rateLimited = responses.find((r) => r.status === 403);
+                if (rateLimited) {
+                    const resetTime = rateLimitReset ? new Date(rateLimitReset).toLocaleTimeString() : 'in about an hour';
+                    const minutesUntilReset = rateLimitReset ? Math.ceil((rateLimitReset - new Date()) / 60000) : 60;
+
+                    throw new Error(
+                        `GitHub API rate limit exceeded (60 requests/hour).\n\n` +
+                        `Rate limit resets at: ${resetTime} (in ~${minutesUntilReset} minutes)\n\n` +
+                        `Tips to avoid this:\n` +
+                        `• Don't refresh too frequently\n` +
+                        `• Avoid clicking too many cards at once\n` +
+                        `• Wait for the rate limit to reset`
+                    );
                 }
 
-                const data = await response.json();
-                let runs = data.workflow_runs || [];
+                const failed = responses.find((r) => !r.ok);
+                if (failed) {
+                    throw new Error(`API Error: ${failed.status} ${failed.statusText}`);
+                }
 
-                runs = runs.filter(run => run.name === 'Update Naukri Profile');
+                const payloads = await Promise.all(responses.map((r) => r.json()));
+                let runs = payloads.flatMap((data) => data.workflow_runs || []);
+
+                runs = runs.filter((run) => run.name === 'Update Naukri Profile');
 
                 if (runs.length === 0) {
                     contentDiv.innerHTML = `
                         <div class="empty-state">
                             <h3>No "Update Naukri Profile" runs found</h3>
-                            <p>Workflow file: ${NAUKRI_WORKFLOW_FILE}</p>
+                            <p>Workflows: ${NAUKRI_MANUAL_WORKFLOW_FILE}, ${NAUKRI_SCHEDULED_WORKFLOW_FILE}</p>
                             <p style="margin-top: 15px;">Runs will appear here once the workflow executes.</p>
                         </div>
                     `;
                 } else {
-                    // Sort runs by creation date (most recent first)
+                    // Sort runs by creation date (most recent first), dedupe, keep last 30
                     runs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                    const seenRunIds = new Set();
+                    runs = runs.filter((run) => {
+                        if (seenRunIds.has(run.id)) {
+                            return false;
+                        }
+                        seenRunIds.add(run.id);
+                        return true;
+                    }).slice(0, 30);
 
-                    // Store all runs globally for filtering
                     allRuns = runs;
 
                     contentDiv.innerHTML = `
@@ -1626,7 +2226,10 @@
         }
 
         // Load runs on page load
-        document.addEventListener('DOMContentLoaded', loadRuns);
+        document.addEventListener('DOMContentLoaded', () => {
+            initScheduleControl();
+            loadRuns();
+        });
     </script>
     
     <!-- Visitor Counter using CounterAPI.dev V1 (Public, No Auth) -->

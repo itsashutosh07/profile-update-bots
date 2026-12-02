@@ -256,6 +256,15 @@ We aim to respond within 48 hours and provide a fix within 7 days for critical i
 
 ## 🎯 Future Security Improvements
 
+### Dashboard schedule toggle (PAT in browser)
+
+- **Scope**: Fine-grained PAT limited to this repo; **Contents** + **Actions** write only
+- **Storage**: `sessionStorage` only (never `localStorage`, never committed to git)
+- **Authorization**: GitHub enforces repo write access on `workflow_dispatch`; only admins/collaborators with write can flip the toggle
+- **Audit trail**: Each change updates `config/naukri-bot.json` with `updated_at` and `updated_by`, and is committed by GitHub Actions
+- **No phantom cron runs**: Pausing calls GitHub’s workflow **disable** API on `update-naukri-scheduled.yml` so cron does not enqueue runs (manual workflow stays enabled)
+- **No credential in Pages artifact**: The static dashboard does not bundle tokens or repo secrets
+
 ### Planned Enhancements
 1. **Implement rate limiting** on dashboard API calls (client-side)
 2. **Add Subresource Integrity (SRI)** for CDN resources

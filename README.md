@@ -46,6 +46,7 @@ A beautiful, minimal dashboard to track workflow runs, success rates, and execut
 [![View Live Dashboard](https://img.shields.io/badge/📊_View-Live_Dashboard-667eea?style=for-the-badge)](https://itsashutosh07.github.io/profile-update-bots/)
 
 ### Features
+- ⏸️ **Pause/resume** Naukri cron updates from the dashboard (secure GitHub workflow + config file)
 - ✅ Real-time workflow status with detailed error messages
 - 📈 Success rate statistics
 - 🕐 Run history with flip-card UI

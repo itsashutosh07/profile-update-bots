@@ -176,10 +176,20 @@ Or simply open on your phone!
 
 ## 🔐 Security Notes
 
-- Dashboard uses **public** GitHub API (no authentication needed)
-- **Rate limit**: 60 requests/hour per IP address
-- **No data storage**: Everything fetched live from GitHub
-- **No secrets required**: Dashboard doesn't need repository secrets
+- Dashboard uses **public** GitHub API (no authentication needed) for run history
+- **Rate limit**: 60 requests/hour per IP address for unauthenticated API calls
+- **Schedule toggle** requires a **fine-grained personal access token** (stored in **sessionStorage only**, cleared when the tab closes)
+- Toggle updates `config/naukri-bot.json` via the **Toggle Naukri Bot Schedule** workflow (no secrets in the dashboard codebase)
+
+### Pause / resume Naukri cron updates from the dashboard
+
+1. Open the dashboard and click **Connect GitHub token**
+2. Create a [fine-grained PAT](https://github.com/settings/personal-access-tokens) scoped to **this repository only**
+3. Grant **Contents** (read/write) and **Actions** (read/write)
+4. Paste the token and save — it is kept in the browser tab session only
+5. Use the **Naukri scheduled updates** toggle (on = enables `update-naukri-scheduled.yml` for 5× daily cron; off = **disables** that workflow so cron does not start new runs; manual **Update Naukri Profile** still works)
+
+**Repository requirement:** In **Settings → Actions → General → Workflow permissions**, choose **Read and write permissions** so the toggle workflow can commit the config file.
 
 ---
 

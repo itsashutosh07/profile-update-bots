@@ -14,6 +14,7 @@ A minimal, mobile-friendly dashboard to monitor GitHub Actions workflow runs wit
 - **Zero Backend**: Pure client-side, fetches from GitHub API
 - **Auto Stats**: Success rate, total runs, and last run status
 - **Quick Actions**: Click any run card to view full logs on GitHub
+- **Schedule control**: Pause or resume Naukri cron updates (fine-grained PAT, session-only)
 
 ---
 

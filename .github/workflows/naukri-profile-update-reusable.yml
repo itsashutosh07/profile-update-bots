@@ -1,0 +1,139 @@
+name: Naukri Profile Update (reusable)
+
+on:
+  workflow_call:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: naukri/requirements.txt
+
+      - name: Install Chrome
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget gnupg xvfb ca-certificates
+          sudo install -m 0755 -d /etc/apt/keyrings
+          wget -q -O - https://dl-ssl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /etc/apt/keyrings/google-chrome.gpg
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list
+          sudo apt-get update
+          sudo apt-get install -y google-chrome-stable
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r naukri/requirements.txt
+
+      - name: Run update script
+        id: update
+        continue-on-error: true
+        env:
+          NAUKRI_EMAIL: ${{ secrets.NAUKRI_EMAIL }}
+          NAUKRI_PASSWORD: ${{ secrets.NAUKRI_PASSWORD }}
+          NAUKRI_HEADLINE: ${{ secrets.NAUKRI_HEADLINE }}
+          GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID }}
+          GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
+          GMAIL_REFRESH_TOKEN: ${{ secrets.GMAIL_REFRESH_TOKEN }}
+          HEADLESS: "false"
+        run: |
+          echo "=== Starting Naukri Profile Update ==="
+          echo "Git commit: ${{ github.sha }}"
+          xvfb-run -a python3 naukri/update.py
+          EXIT_CODE=$?
+          echo "Script exited with code: $EXIT_CODE"
+          exit $EXIT_CODE
+
+      - name: Check run status
+        id: status_check
+        if: always()
+        run: |
+          echo "=== Run Status Check ==="
+
+          STATUS_FILE=$(find "Logs Screenshot" -name "run_status.json" -type f | head -n 1)
+
+          if [ -f "$STATUS_FILE" ]; then
+            echo "Status file found: $STATUS_FILE"
+            echo "--- Status Details ---"
+            cat "$STATUS_FILE"
+            echo "----------------------"
+
+            STATUS=$(cat "$STATUS_FILE" | python3 -c "import sys, json; print(json.load(sys.stdin)['status'])")
+            MESSAGE=$(cat "$STATUS_FILE" | python3 -c "import sys, json; print(json.load(sys.stdin)['message'])")
+
+            echo "Status: $STATUS"
+            echo "Message: $MESSAGE"
+
+            echo "BOT_STATUS=$STATUS" >> $GITHUB_ENV
+
+            case "$STATUS" in
+              "SUCCESS")
+                echo "✅ Profile updated successfully"
+                ;;
+              "RATE_LIMITED")
+                echo "🕒 Rate limited - will retry on next schedule"
+                echo "This is expected behavior, not a failure"
+                ;;
+              "CAPTCHA_BLOCKED")
+                echo "🛡️ CAPTCHA blocked - Naukri bot protection (automated login paused)"
+                echo "This is expected occasionally; retry on next schedule or log in manually once"
+                ;;
+              "OTP_GMAIL_TIMEOUT")
+                echo "📭 No OTP email arrived for this login attempt (not a Gmail token/credentials error by default)"
+                echo "❌ Update failed ($STATUS) - check logs and screenshots"
+                exit 1
+                ;;
+              "OTP_VERIFY_FAILED")
+                echo "🔐 Gmail OTP was received but Naukri rejected verification (see page_error in status JSON)"
+                echo "❌ Update failed ($STATUS) - check logs and screenshots"
+                exit 1
+                ;;
+              "FAILURE"|"OTP_FAILED"|"LOGIN_FAILED")
+                echo "❌ Update failed ($STATUS) - check logs for details"
+                exit 1
+                ;;
+              *)
+                echo "⚠️ Unknown status: $STATUS"
+                exit 1
+                ;;
+            esac
+          else
+            echo "⚠️ No status file found - check if script completed"
+            if [ "${{ steps.update.outcome }}" == "failure" ]; then
+              echo "❌ Script execution failed"
+              exit 1
+            fi
+          fi
+
+      - name: Mark profile updated
+        if: always() && env.BOT_STATUS == 'SUCCESS'
+        run: |
+          echo "✅ Profile headline updated on Naukri.com (confirmed via run_status.json)"
+
+      - name: Mark as Rate Limited
+        if: always() && env.BOT_STATUS == 'RATE_LIMITED'
+        run: |
+          echo "🕒 This run was rate limited by Naukri.com"
+          echo "The dashboard will detect this step to show accurate status"
+
+      - name: Mark as CAPTCHA blocked
+        if: always() && env.BOT_STATUS == 'CAPTCHA_BLOCKED'
+        run: |
+          echo "🛡️ This run was blocked by Naukri CAPTCHA / bot protection"
+          echo "No CAPTCHA was solved; retry on the next schedule or after a manual browser login"
+
+      - name: Upload screenshots as artifacts
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: screenshots-${{ github.run_number }}
+          path: Logs Screenshot/
+          retention-days: 7

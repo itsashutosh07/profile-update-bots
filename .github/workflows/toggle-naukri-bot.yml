@@ -1,0 +1,87 @@
+name: Toggle Naukri Bot Schedule
+
+on:
+  workflow_dispatch:
+    inputs:
+      scheduled_updates_enabled:
+        description: Enable scheduled Naukri profile updates (cron)
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: naukri-bot-config
+  cancel-in-progress: false
+
+env:
+  SCHEDULED_WORKFLOW_FILE: update-naukri-scheduled.yml
+
+jobs:
+  toggle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Update Naukri bot config
+        env:
+          ENABLED: ${{ inputs.scheduled_updates_enabled }}
+          GITHUB_ACTOR: ${{ github.actor }}
+        run: |
+          python3 << 'PY'
+          import json
+          import os
+          from datetime import datetime, timezone
+
+          raw = os.environ.get("ENABLED", "true").strip().lower()
+          enabled = raw in ("true", "1", "yes")
+
+          config = {
+              "scheduled_updates_enabled": enabled,
+              "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "updated_by": os.environ["GITHUB_ACTOR"],
+          }
+
+          os.makedirs("config", exist_ok=True)
+          path = "config/naukri-bot.json"
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(config, f, indent=2)
+              f.write("\n")
+
+          print(json.dumps(config, indent=2))
+          PY
+        shell: bash
+
+      - name: Commit and push config
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add config/naukri-bot.json
+          if git diff --staged --quiet; then
+            echo "No config change to commit"
+            exit 0
+          fi
+          state="enabled"
+          if [ "${{ inputs.scheduled_updates_enabled }}" != "true" ]; then
+            state="disabled"
+          fi
+          git commit -m "chore(naukri): scheduled updates ${state} via dashboard"
+          git push
+
+      - name: Enable or disable scheduled workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          WF="${SCHEDULED_WORKFLOW_FILE}"
+          if [ "${{ inputs.scheduled_updates_enabled }}" = "true" ]; then
+            echo "Enabling scheduled workflow: $WF"
+            gh workflow enable "$WF" --repo "${GITHUB_REPOSITORY}"
+          else
+            echo "Disabling scheduled workflow: $WF (cron will not start new runs)"
+            gh workflow disable "$WF" --repo "${GITHUB_REPOSITORY}"
+          fi
