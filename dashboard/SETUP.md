@@ -187,7 +187,7 @@ Or simply open on your phone!
 2. Create a [fine-grained PAT](https://github.com/settings/personal-access-tokens) scoped to **this repository only**
 3. Grant **Contents** (read/write) and **Actions** (read/write)
 4. Paste the token and save — it is kept in the browser tab session only
-5. Use the **Naukri scheduled updates** toggle (on = enables `update-naukri-scheduled.yml` for 5× daily cron; off = **disables** that workflow so cron does not start new runs; manual **Update Naukri Profile** still works)
+5. Use the **Naukri scheduled updates** toggle (on/off). Check **Actions → Update Naukri Profile (Scheduled)** — when off you should see **Disable workflow** / a disabled banner (not the Code tab).
 
 **Repository requirement:** In **Settings → Actions → General → Workflow permissions**, choose **Read and write permissions** so the toggle workflow can commit the config file.
 

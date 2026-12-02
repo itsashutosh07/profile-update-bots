@@ -18,10 +18,42 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SCHEDULED_WORKFLOW_FILE: update-naukri-scheduled.yml
+  SCHEDULED_WORKFLOW_ID: update-naukri-scheduled.yml
 
 jobs:
-  toggle:
+  # Disable/enable runs before config commit so cron stops even if push fails.
+  set-workflow-availability:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable or disable scheduled workflow (REST API)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANT_ENABLED: ${{ inputs.scheduled_updates_enabled }}
+        run: |
+          set -euo pipefail
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/${SCHEDULED_WORKFLOW_ID}"
+          HDR=(-H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28")
+
+          if [ "${WANT_ENABLED}" = "true" ]; then
+            echo "Enabling scheduled workflow: ${SCHEDULED_WORKFLOW_ID}"
+            curl -fsSL -X PUT "${HDR[@]}" "${API}/enable"
+            EXPECTED="active"
+          else
+            echo "Disabling scheduled workflow: ${SCHEDULED_WORKFLOW_ID}"
+            curl -fsSL -X PUT "${HDR[@]}" "${API}/disable"
+            EXPECTED="disabled"
+          fi
+
+          STATE=$(curl -fsSL "${HDR[@]}" "${API}" | python3 -c "import sys,json; print(json.load(sys.stdin).get('state',''))")
+          echo "Workflow state from API: ${STATE}"
+          if [ "${STATE}" != "${EXPECTED}" ]; then
+            echo "::error::Expected workflow state '${EXPECTED}' but got '${STATE}'. Check repo Settings → Actions → Workflow permissions (Read and write)."
+            exit 1
+          fi
+          echo "Verified: ${SCHEDULED_WORKFLOW_ID} is ${STATE}"
+
+  sync-config:
+    needs: set-workflow-availability
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -54,7 +86,6 @@ jobs:
 
           print(json.dumps(config, indent=2))
           PY
-        shell: bash
 
       - name: Commit and push config
         run: |
@@ -71,17 +102,3 @@ jobs:
           fi
           git commit -m "chore(naukri): scheduled updates ${state} via dashboard"
           git push
-
-      - name: Enable or disable scheduled workflow
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          WF="${SCHEDULED_WORKFLOW_FILE}"
-          if [ "${{ inputs.scheduled_updates_enabled }}" = "true" ]; then
-            echo "Enabling scheduled workflow: $WF"
-            gh workflow enable "$WF" --repo "${GITHUB_REPOSITORY}"
-          else
-            echo "Disabling scheduled workflow: $WF (cron will not start new runs)"
-            gh workflow disable "$WF" --repo "${GITHUB_REPOSITORY}"
-          fi

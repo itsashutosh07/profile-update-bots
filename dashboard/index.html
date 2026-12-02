@@ -963,7 +963,7 @@
                     Naukri scheduled updates
                 </span>
                 <div class="bot-schedule-meta" id="scheduleMeta">Loading schedule status…</div>
-                <div class="bot-schedule-meta">When off, the cron workflow is disabled—no new scheduled runs appear. Manual <strong>Update Naukri Profile</strong> still works.</div>
+                <div class="bot-schedule-meta">When off, <strong>Update Naukri Profile (Scheduled)</strong> is disabled on GitHub (Actions sidebar). Manual <strong>(Manual)</strong> still works.</div>
             </div>
             <div class="bot-schedule-actions">
                 <span class="schedule-pill pending" id="schedulePill" aria-live="polite">…</span>
@@ -1067,6 +1067,11 @@
         const TOGGLE_WORKFLOW_FILE = 'toggle-naukri-bot.yml';
         const SESSION_PAT_KEY = 'dashboard_github_pat_v1';
         const RUNS_PER_WORKFLOW = 20;
+        const NAUKRI_RUN_WORKFLOW_NAMES = new Set([
+            'Update Naukri Profile',
+            'Update Naukri Profile (Scheduled)',
+            'Update Naukri Profile (Manual)',
+        ]);
 
         function naukriWorkflowRunsUrl(workflowFile) {
             return `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/${workflowFile}/runs?per_page=${RUNS_PER_WORKFLOW}`;
@@ -2118,7 +2123,7 @@
                 const payloads = await Promise.all(responses.map((r) => r.json()));
                 let runs = payloads.flatMap((data) => data.workflow_runs || []);
 
-                runs = runs.filter((run) => run.name === 'Update Naukri Profile');
+                runs = runs.filter((run) => NAUKRI_RUN_WORKFLOW_NAMES.has(run.name));
 
                 if (runs.length === 0) {
                     contentDiv.innerHTML = `

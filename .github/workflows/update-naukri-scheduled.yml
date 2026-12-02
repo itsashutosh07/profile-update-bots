@@ -1,6 +1,6 @@
-name: Update Naukri Profile
+name: Update Naukri Profile (Scheduled)
 
-# Cron-only workflow. Disable via dashboard → GitHub disables this workflow (no phantom runs).
+# Cron only. Paused from the dashboard via workflow disable API (no cron runs while disabled).
 on:
   schedule:
     # Runs 5 times per day (Naukri allows max 5 OTP requests/day)

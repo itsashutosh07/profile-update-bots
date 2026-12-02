@@ -1,6 +1,6 @@
-name: Update Naukri Profile
+name: Update Naukri Profile (Manual)
 
-# Manual runs only (stays enabled when scheduled cron is paused from the dashboard).
+# Manual runs only; stays enabled when scheduled cron is paused from the dashboard.
 on:
   workflow_dispatch:
 
