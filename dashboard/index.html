@@ -984,7 +984,7 @@
                 <div class="stat-value" id="totalRuns">-</div>
             </div>
             <div class="stat-card">
-                <div class="stat-label" title="Runs with confirmed profile update ÷ runs shown">Verified success</div>
+                <div class="stat-label" title="Confirmed profile updates ÷ runs whose outcome was checked">Verified success</div>
                 <div class="stat-value success-rate" id="successRate">-</div>
             </div>
             <div class="stat-card">
@@ -1068,6 +1068,8 @@
         const SESSION_PAT_KEY = 'dashboard_github_pat_v1';
         const RUNS_PER_WORKFLOW = 20;
         const SCHEDULE_TOGGLE_POLL_MS = 20000;
+        const OUTCOME_CACHE_KEY = 'naukri_run_outcomes_v1';
+        const BOT_OUTCOMES = new Set(['SUCCESS', 'FAILED', 'CAPTCHA_BLOCKED', 'RATE_LIMITED']);
         const NAUKRI_RUN_WORKFLOW_NAMES = new Set([
             'Update Naukri Profile',
             'Update Naukri Profile (Scheduled)',
@@ -1082,6 +1084,7 @@
         const jobDetailsCache = new Map();
         
         // Rate limit tracking
+        let rateLimitMax = 60;
         let rateLimitRemaining = 60;
         let rateLimitReset = null;
 
@@ -1193,27 +1196,35 @@
             }
         }
 
+        // GitHub's workflow state decides whether cron runs; the config file is only an audit record
+        async function fetchScheduleEnabled() {
+            const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/${NAUKRI_SCHEDULED_WORKFLOW_FILE}`;
+            const response = await githubApiFetch(url, { cache: 'no-store' });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            const workflow = await response.json();
+            return { enabled: workflow.state === 'active', updatedAt: workflow.updated_at };
+        }
+
         async function loadBotScheduleConfig() {
             const meta = document.getElementById('scheduleMeta');
             try {
+                const schedule = await fetchScheduleEnabled();
                 const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${NAUKRI_BOT_CONFIG_PATH}?ref=main`;
                 const response = await githubApiFetch(url);
-                if (response.status === 404) {
-                    applyScheduleUi(true, { updated_at: null, updated_by: null });
-                    if (meta) {
-                        meta.textContent = 'No config file yet — treating schedules as enabled. Push main to publish config.';
-                    }
-                    return;
+                let config = null;
+                if (response.ok) {
+                    config = JSON.parse(decodeGitHubFileContent(await response.json()));
                 }
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
+                if (!config || parseBotConfigEnabled(config) !== schedule.enabled) {
+                    // Changed directly on GitHub, so the audit record does not describe the current state
+                    config = { updated_at: schedule.updatedAt, updated_by: 'GitHub Actions page' };
                 }
-                const payload = await response.json();
-                const config = JSON.parse(decodeGitHubFileContent(payload));
-                applyScheduleUi(parseBotConfigEnabled(config), config);
+                applyScheduleUi(schedule.enabled, config);
             } catch (error) {
                 if (meta) {
-                    meta.textContent = 'Could not load schedule status (config not on main yet or rate limited).';
+                    meta.textContent = 'Could not load schedule status from GitHub (possibly rate limited).';
                 }
                 const pill = document.getElementById('schedulePill');
                 if (pill) {
@@ -1258,26 +1269,19 @@
             throw new Error(`Could not start toggle workflow (HTTP ${response.status})${detail}`);
         }
 
-        async function waitForConfigState(targetEnabled, attempts = 25) {
+        async function waitForScheduleState(targetEnabled, attempts = 25) {
             for (let i = 0; i < attempts; i += 1) {
                 await new Promise((resolve) => setTimeout(resolve, SCHEDULE_TOGGLE_POLL_MS));
                 try {
-                    const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${NAUKRI_BOT_CONFIG_PATH}?ref=main`;
-                    const response = await githubApiFetch(url);
-                    if (!response.ok) {
-                        continue;
-                    }
-                    const payload = await response.json();
-                    const config = JSON.parse(decodeGitHubFileContent(payload));
-                    if (parseBotConfigEnabled(config) === targetEnabled) {
-                        applyScheduleUi(targetEnabled, config);
+                    const schedule = await fetchScheduleEnabled();
+                    if (schedule.enabled === targetEnabled) {
                         return;
                     }
                 } catch {
                     /* retry */
                 }
             }
-            await loadBotScheduleConfig();
+            throw new Error('GitHub did not confirm the change. Check the "Toggle Naukri Bot Schedule" run in Actions.');
         }
 
         async function onScheduleToggleChange(event) {
@@ -1309,7 +1313,7 @@
 
             try {
                 await dispatchScheduleToggle(targetEnabled);
-                await waitForConfigState(targetEnabled);
+                await waitForScheduleState(targetEnabled);
             } catch (err) {
                 toggle.checked = previous;
                 applyScheduleUi(previous, {});
@@ -1449,6 +1453,11 @@
             if (response.headers) {
                 const remaining = response.headers.get('X-RateLimit-Remaining');
                 const reset = response.headers.get('X-RateLimit-Reset');
+                const limit = response.headers.get('X-RateLimit-Limit');
+
+                if (limit !== null) {
+                    rateLimitMax = parseInt(limit);
+                }
                 
                 if (remaining !== null) {
                     rateLimitRemaining = parseInt(remaining);
@@ -1486,8 +1495,8 @@
                 rateLimitEl.style.color = '#9ca3af';
             }
             
-            const resetTime = rateLimitReset ? formatRelativeTime(rateLimitReset.toISOString()) : 'unknown';
-            rateLimitEl.innerHTML = `API calls remaining: ${rateLimitRemaining}/60 (resets ${resetTime})`;
+            const resetTime = rateLimitReset ? `in ${Math.max(1, Math.ceil((rateLimitReset - new Date()) / 60000))} min` : 'unknown';
+            rateLimitEl.innerHTML = `API calls remaining: ${rateLimitRemaining}/${rateLimitMax} (resets ${resetTime})`;
             
             parentEl.appendChild(rateLimitEl);
         }
@@ -1499,7 +1508,7 @@
             }
 
             try {
-                const response = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/runs/${runId}/jobs`);
+                const response = await githubApiFetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/runs/${runId}/jobs`);
                 updateRateLimit(response);
                 
                 if (response.ok) {
@@ -1518,9 +1527,14 @@
             return null;
         }
 
+        // Reusable-workflow jobs are reported as "update / update"; older runs use plain "update"
+        function findUpdateJob(jobs) {
+            return jobs?.find((j) => j.name === 'update' || j.name.endsWith(' / update'));
+        }
+
         // Resolve bot outcome from workflow marker steps (matches run_status.json)
         function getJobSteps(jobs) {
-            const updateJob = jobs?.find(j => j.name === 'update');
+            const updateJob = findUpdateJob(jobs);
             return {
                 updateJob,
                 statusCheckStep: updateJob?.steps?.find(s => s.name === 'Check run status'),
@@ -1595,7 +1609,7 @@
             if (!jobs || jobs.length === 0) {
                 return { status: 'unknown', message: null, icon: '' };
             }
-            const updateJob = jobs.find(j => j.name === 'update');
+            const updateJob = findUpdateJob(jobs);
             if (updateJob?.conclusion === 'failure') {
                 return { status: 'failure', message: 'Workflow failed', icon: '❌' };
             }
@@ -1758,10 +1772,52 @@
             };
         }
 
-        async function enrichRunsWithBotStatus(runs, maxEnrich = 15) {
-            const targets = runs.slice(0, maxEnrich);
+        // Outcomes of completed runs never change, so remember them between visits to save API calls
+        function outcomeCacheKey(run) {
+            return `${run.id}:${run.run_attempt || 1}`;
+        }
+
+        function readOutcomeCache() {
+            try {
+                return JSON.parse(localStorage.getItem(OUTCOME_CACHE_KEY)) || {};
+            } catch {
+                return {};
+            }
+        }
+
+        function writeOutcomeCache(runs) {
+            const outcomes = {};
+            runs.forEach((run) => {
+                if (run.status === 'completed' && run.botStatus) {
+                    outcomes[outcomeCacheKey(run)] = run.botStatus;
+                }
+            });
+            try {
+                localStorage.setItem(OUTCOME_CACHE_KEY, JSON.stringify(outcomes));
+            } catch {
+                /* storage unavailable: outcomes are fetched again next time */
+            }
+        }
+
+        // Newest first; stops at the fetch budget so the checked runs are always the most recent ones
+        async function enrichRunsWithBotStatus(runs, maxFetches = 15) {
+            const cached = readOutcomeCache();
+            const toFetch = [];
+            for (const run of runs) {
+                if (run.status !== 'completed') continue;
+                const known = cached[outcomeCacheKey(run)];
+                if (BOT_OUTCOMES.has(known)) {
+                    run.botStatus = known;
+                } else if (run.conclusion === 'failure') {
+                    run.botStatus = 'FAILED';
+                } else if (toFetch.length < maxFetches) {
+                    toFetch.push(run);
+                } else {
+                    break;
+                }
+            }
             await Promise.all(
-                targets.map(async (run) => {
+                toFetch.map(async (run) => {
                     try {
                         const jobs = await fetchJobDetails(run.id);
                         run.botStatus = resolveBotStatusFromJobs(jobs);
@@ -1772,6 +1828,7 @@
                     }
                 })
             );
+            writeOutcomeCache(runs);
         }
 
         // Create run card element with flip functionality
@@ -1879,7 +1936,7 @@
                 const runs = JSON.parse(sessionStorage.getItem('cachedRuns') || '[]');
                 const run = runs.find(r => r.id === runId);
                 let details = run?.botStatusDetails;
-                let jobs = null;
+                let jobs = jobDetailsCache.get(runId) || null;
                 if (!details) {
                     jobs = await fetchJobDetails(runId);
                     details = parseDetailedStatus(jobs);
@@ -1899,7 +1956,7 @@
                 }
                 
                 // Get the actual job URL (not just run URL)
-                const updateJob = jobs?.find(j => j.name === 'update');
+                const updateJob = findUpdateJob(jobs);
                 const jobUrl = updateJob?.html_url || run?.html_url || `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/actions/runs/${runId}`;
 
                 backEl.innerHTML = `
@@ -1994,7 +2051,9 @@
                 else other += 1;
             });
 
-            const successRate = total > 0 ? Math.round((verifiedSuccess / total) * 100) : 0;
+            // Only count runs whose outcome is known; unchecked green runs would drag the rate down
+            const checked = runs.filter((run) => run.botStatus).length;
+            const successRate = checked > 0 ? Math.round((verifiedSuccess / checked) * 100) : null;
             const lastRun = runs[0];
             let lastStatus = 'N/A';
             if (lastRun) {
@@ -2003,6 +2062,7 @@
 
             return {
                 total,
+                checked,
                 profileSuccess: verifiedSuccess,
                 githubSuccess,
                 failed,
@@ -2018,7 +2078,9 @@
         function updateStats(runs) {
             const stats = calculateStats(runs);
             document.getElementById('totalRuns').textContent = stats.total;
-            document.getElementById('successRate').textContent = `${stats.successRate}%`;
+            const rateEl = document.getElementById('successRate');
+            rateEl.textContent = stats.successRate === null ? '-' : `${stats.successRate}%`;
+            rateEl.title = `${stats.profileSuccess} confirmed updates out of ${stats.checked} checked runs`;
             document.getElementById('lastRun').textContent = stats.lastStatus;
 
             let breakdownHTML = `<span class="status-pill" title="Profile updated (marker step ran)">✅ ${stats.profileSuccess}</span>`;
@@ -2107,7 +2169,7 @@
                     const minutesUntilReset = rateLimitReset ? Math.ceil((rateLimitReset - new Date()) / 60000) : 60;
 
                     throw new Error(
-                        `GitHub API rate limit exceeded (60 requests/hour).\n\n` +
+                        `GitHub API rate limit exceeded (${rateLimitMax} requests/hour).\n\n` +
                         `Rate limit resets at: ${resetTime} (in ~${minutesUntilReset} minutes)\n\n` +
                         `Tips to avoid this:\n` +
                         `• Don't refresh too frequently\n` +
@@ -2207,7 +2269,7 @@
                                 <strong style="color: #fbbf24;">💡 Why did this happen?</strong>
                                 <p style="margin-top: 8px; color: #e0e0e0;">
                                     The dashboard uses GitHub's public API which limits unauthenticated requests to 60 per hour per IP address. 
-                                    Each page refresh uses 1 call, and each card flip uses 1 call.
+                                    The first load uses up to 19 calls; after that a refresh uses about 2, plus 1 for each new run.
                                 </p>
                                 <p style="margin-top: 8px; color: #e0e0e0;">
                                     <strong>Solution:</strong> Wait for the rate limit to reset (shown above), then you can use the dashboard again!

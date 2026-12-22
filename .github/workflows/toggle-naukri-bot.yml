@@ -34,20 +34,32 @@ jobs:
           API="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/${SCHEDULED_WORKFLOW_ID}"
           HDR=(-H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28")
 
-          if [ "${WANT_ENABLED}" = "true" ]; then
-            echo "Enabling scheduled workflow: ${SCHEDULED_WORKFLOW_ID}"
-            curl -fsSL -X PUT "${HDR[@]}" "${API}/enable"
-            EXPECTED="active"
-          else
-            echo "Disabling scheduled workflow: ${SCHEDULED_WORKFLOW_ID}"
-            curl -fsSL -X PUT "${HDR[@]}" "${API}/disable"
-            EXPECTED="disabled"
+          get_state() {
+            curl -fsSL "${HDR[@]}" "${API}" | python3 -c "import sys,json; print(json.load(sys.stdin).get('state',''))"
+          }
+
+          # GitHub reports "active", or "disabled_manually" / "disabled_inactivity"
+          is_wanted() {
+            case "$1" in
+              active) [ "${WANT_ENABLED}" = "true" ] ;;
+              disabled_*) [ "${WANT_ENABLED}" != "true" ] ;;
+              *) return 1 ;;
+            esac
+          }
+
+          if [ "${WANT_ENABLED}" = "true" ]; then ACTION="enable"; else ACTION="disable"; fi
+
+          STATE=$(get_state)
+          echo "Current workflow state: ${STATE}"
+          # Disabling an already disabled workflow is an API error, so only call it when needed
+          if ! is_wanted "${STATE}"; then
+            echo "Requesting ${ACTION}: ${SCHEDULED_WORKFLOW_ID}"
+            curl -fsSL -X PUT "${HDR[@]}" "${API}/${ACTION}"
+            STATE=$(get_state)
           fi
 
-          STATE=$(curl -fsSL "${HDR[@]}" "${API}" | python3 -c "import sys,json; print(json.load(sys.stdin).get('state',''))")
-          echo "Workflow state from API: ${STATE}"
-          if [ "${STATE}" != "${EXPECTED}" ]; then
-            echo "::error::Expected workflow state '${EXPECTED}' but got '${STATE}'. Check repo Settings → Actions → Workflow permissions (Read and write)."
+          if ! is_wanted "${STATE}"; then
+            echo "::error::Could not ${ACTION} the schedule; workflow state is '${STATE}'. Check repo Settings → Actions → Workflow permissions (Read and write)."
             exit 1
           fi
           echo "Verified: ${SCHEDULED_WORKFLOW_ID} is ${STATE}"
