@@ -52,7 +52,7 @@ os.makedirs(log_dir, exist_ok=True)
 
 LOGIN_URL = "https://www.naukri.com/nlogin/login"
 PROFILE_URL = "https://www.naukri.com/mnjuser/profile"
-BOT_SCRIPT_VERSION = "2026-11-04-captcha-active-only-v3"
+BOT_SCRIPT_VERSION = "2026-12-23-confirm-save-v4"
 
 print(f"[INFO] Screenshots will be saved in: {log_dir}")
 print(f"[INFO] Bot script version: {BOT_SCRIPT_VERSION}")
@@ -816,6 +816,11 @@ def run_otp_verification_flow(login_submit_epoch):
                 {**otp_context, "page_error": page_error, "failure_phase": "otp_verify"},
             )
 
+        if "something went wrong" in page_text:
+            # Resubmitting the same OTP after this error has never worked (0 of 17 runs)
+            print("[OTP] Naukri server error - not resubmitting the same OTP")
+            break
+
         if is_transient_otp_error(page_text):
             print("[OTP] Transient Naukri error — will retry with alternate OTP entry")
             time.sleep(3)
@@ -833,6 +838,28 @@ def run_otp_verification_flow(login_submit_epoch):
             "failure_phase": "otp_verify",
         },
     )
+
+
+def wait_for_headline_saved(timeout_seconds=12):
+    """
+    Return "confirmed" when Naukri shows its saved message, "not_saved" when the
+    edit form is still open, or "unknown" when the form closed without a message.
+    """
+    deadline = time.time() + timeout_seconds
+    while time.time() < deadline:
+        try:
+            messages = driver.find_elements(By.XPATH, "//*[contains(text(), 'successfully saved')]")
+            if any(el.is_displayed() for el in messages):
+                return "confirmed"
+        except Exception:
+            pass  # page re-rendered while checking
+        time.sleep(0.5)
+
+    try:
+        form = driver.find_elements(By.ID, "resumeHeadlineTxt")
+        return "not_saved" if any(el.is_displayed() for el in form) else "unknown"
+    except Exception:
+        return "unknown"
 
 
 # Print ChromeDriver info only (skip broken chrome version detection on Windows)
@@ -1118,15 +1145,25 @@ try:
     time.sleep(2)
     save_btn = wait.until(EC.element_to_be_clickable((By.XPATH, "//button[text()='Save']")))
     save_btn.click()
+    save_result = wait_for_headline_saved()
     time.sleep(3)
-    print("[✓] Resume Headline updated")
     driver.save_screenshot(os.path.join(log_dir, "step_5_save_clicked.png"))
+    if save_result == "not_saved":
+        fail_and_exit(
+            "FAILURE",
+            "Clicked Save but the headline form stayed open and Naukri did not confirm the save",
+            {"url": driver.current_url},
+        )
+    if save_result == "confirmed":
+        print("[✓] Naukri confirmed the headline was saved")
+    else:
+        print("[WARN] Headline form closed, but Naukri's saved message was not seen")
     
     # Write success status
     write_status_summary(
         status="SUCCESS",
         message="Profile headline updated successfully",
-        details={"profile_section": "Resume Headline", "automated": True}
+        details={"profile_section": "Resume Headline", "automated": True, "save_confirmed": save_result == "confirmed"}
     )
     print("[✅] Profile update completed successfully!")
 

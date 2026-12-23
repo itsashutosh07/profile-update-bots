@@ -20,6 +20,11 @@ jobs:
 
       - name: Install Chrome
         run: |
+          # GitHub's runner image already includes these; download only if something is missing
+          if google-chrome --version && command -v xvfb-run && command -v xauth; then
+            echo "Using preinstalled Chrome"
+            exit 0
+          fi
           sudo apt-get update
           sudo apt-get install -y wget gnupg xvfb ca-certificates
           sudo install -m 0755 -d /etc/apt/keyrings
