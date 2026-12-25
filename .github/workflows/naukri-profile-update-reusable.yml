@@ -11,7 +11,15 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v5
 
+      - name: Check login limit
+        id: limit
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 naukri/login_limit.py
+
       - name: Set up Python
+        if: steps.limit.outputs.allowed != 'false'
         uses: actions/setup-python@v6
         with:
           python-version: '3.11'
@@ -19,6 +27,7 @@ jobs:
           cache-dependency-path: naukri/requirements.txt
 
       - name: Install Chrome
+        if: steps.limit.outputs.allowed != 'false'
         run: |
           # GitHub's runner image already includes these; download only if something is missing
           if google-chrome --version && command -v xvfb-run && command -v xauth; then
@@ -34,12 +43,14 @@ jobs:
           sudo apt-get install -y google-chrome-stable
 
       - name: Install Python dependencies
+        if: steps.limit.outputs.allowed != 'false'
         run: |
           python -m pip install --upgrade pip
           pip install -r naukri/requirements.txt
 
       - name: Run update script
         id: update
+        if: steps.limit.outputs.allowed != 'false'
         continue-on-error: true
         env:
           NAUKRI_EMAIL: ${{ secrets.NAUKRI_EMAIL }}
@@ -59,7 +70,7 @@ jobs:
 
       - name: Check run status
         id: status_check
-        if: always()
+        if: always() && steps.limit.outputs.allowed != 'false'
         run: |
           echo "=== Run Status Check ==="
 
@@ -126,7 +137,7 @@ jobs:
       - name: Mark as Rate Limited
         if: always() && env.BOT_STATUS == 'RATE_LIMITED'
         run: |
-          echo "🕒 This run was rate limited by Naukri.com"
+          echo "🕒 Login limit reached: skipped by the bot, or refused by Naukri.com"
           echo "The dashboard will detect this step to show accurate status"
 
       - name: Mark as CAPTCHA blocked
@@ -136,7 +147,7 @@ jobs:
           echo "No CAPTCHA was solved; retry on the next schedule or after a manual browser login"
 
       - name: Upload screenshots as artifacts
-        if: always()
+        if: always() && steps.limit.outputs.allowed != 'false'
         uses: actions/upload-artifact@v6
         with:
           name: screenshots-${{ github.run_number }}

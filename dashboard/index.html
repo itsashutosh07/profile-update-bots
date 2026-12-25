@@ -1580,7 +1580,7 @@
                 return { statusClass: 'status-captcha', statusText: 'CAPTCHA' };
             }
             if (bot === 'RATE_LIMITED') {
-                return { statusClass: 'status-warning', statusText: 'RATE LIMITED' };
+                return { statusClass: 'status-warning', statusText: 'LOGIN LIMIT' };
             }
             if (bot === 'FAILED') {
                 return { statusClass: 'status-failure', statusText: 'FAILURE' };
@@ -1601,7 +1601,7 @@
                 return { status: 'captcha-blocked', message: '🛡️ Blocked by CAPTCHA (profile not updated)', icon: '🛡️' };
             }
             if (bot === 'RATE_LIMITED') {
-                return { status: 'rate-limited', message: '🕒 Rate limited — will retry on schedule', icon: '🕒' };
+                return { status: 'rate-limited', message: '🕒 Login limit reached — skipped until the next run', icon: '🕒' };
             }
             if (bot === 'FAILED') {
                 return { status: 'failure', message: '❌ Update failed — see logs', icon: '❌' };
@@ -1717,11 +1717,11 @@
 
             if (stepRan(steps.rateLimitMarker)) {
                 return {
-                    actualStatus: 'Rate Limited',
+                    actualStatus: 'Login limit reached',
                     statusIcon: '🕒',
                     statusClass: 'warning-box',
-                    description: 'Naukri temporarily blocked OTP generation due to frequent requests. This is expected behavior, not an error.',
-                    errorInfo: 'The bot will automatically retry on the next scheduled run (in ~6 hours).',
+                    description: 'Naukri allows about 4 logins per 24 hours, so this run did not log in. This is expected, not an error.',
+                    errorInfo: 'The next scheduled run will try again.',
                     botStatus: 'RATE_LIMITED',
                 };
             }
@@ -2051,8 +2051,8 @@
                 else other += 1;
             });
 
-            // Only count runs whose outcome is known; unchecked green runs would drag the rate down
-            const checked = runs.filter((run) => run.botStatus).length;
+            // Only count runs whose outcome is known and that were allowed to log in
+            const checked = runs.filter((run) => run.botStatus && run.botStatus !== 'RATE_LIMITED').length;
             const successRate = checked > 0 ? Math.round((verifiedSuccess / checked) * 100) : null;
             const lastRun = runs[0];
             let lastStatus = 'N/A';
@@ -2094,7 +2094,7 @@
                 breakdownHTML += `<span class="status-pill other">🛡️ ${stats.captcha}</span>`;
             }
             if (stats.rateLimited > 0) {
-                breakdownHTML += `<span class="status-pill other">🕒 ${stats.rateLimited}</span>`;
+                breakdownHTML += `<span class="status-pill other" title="Skipped to stay within Naukri's login limit">🕒 ${stats.rateLimited}</span>`;
             }
             if (stats.other > 0) {
                 breakdownHTML += `<span class="status-pill other" title="Cancelled, in progress, or unknown">❓ ${stats.other}</span>`;

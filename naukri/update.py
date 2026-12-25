@@ -52,7 +52,9 @@ os.makedirs(log_dir, exist_ok=True)
 
 LOGIN_URL = "https://www.naukri.com/nlogin/login"
 PROFILE_URL = "https://www.naukri.com/mnjuser/profile"
-BOT_SCRIPT_VERSION = "2026-12-23-confirm-save-v4"
+# Usually 2-4s, but delays of 30s, 66s and over 90s were seen in December 2026
+OTP_EMAIL_WAIT_SECONDS = 240
+BOT_SCRIPT_VERSION = "2026-12-25-login-limit-v5"
 
 print(f"[INFO] Screenshots will be saved in: {log_dir}")
 print(f"[INFO] Bot script version: {BOT_SCRIPT_VERSION}")
@@ -189,6 +191,13 @@ CAPTCHA_PAGE_MARKERS = (
 )
 
 
+# Matched against visible text only, so hidden or preloaded widgets do not count
+CAPTCHA_VISIBLE_MARKERS = (
+    "which shape does this image resemble",
+    "select the appropriate option below",
+)
+
+
 def _element_is_visibly_large(el, min_width=200, min_height=120):
     try:
         if not el.is_displayed():
@@ -214,6 +223,14 @@ def detect_captcha_challenge(page_source=None):
     for marker in CAPTCHA_PAGE_MARKERS:
         if marker in page:
             return marker
+
+    try:
+        visible_text = driver.find_element(By.TAG_NAME, "body").text.lower()
+        for marker in CAPTCHA_VISIBLE_MARKERS:
+            if marker in visible_text:
+                return marker
+    except Exception:
+        pass
 
     try:
         challenge_xpaths = [
@@ -746,14 +763,14 @@ def run_otp_verification_flow(login_submit_epoch):
     login_cutoff_ms = int(login_submit_epoch * 1000)
     session_otp = get_otp_from_gmail(
         sender_filter="naukri.com",
-        max_wait_seconds=90,
+        max_wait_seconds=OTP_EMAIL_WAIT_SECONDS,
         min_received_after=login_submit_epoch - 5,
         require_internal_date_after_ms=login_cutoff_ms - 2000,
     )
     if not session_otp:
         check_and_exit_if_captcha("while waiting for Naukri OTP email")
         raise GmailOTPTimeoutError(
-            "No Naukri OTP email arrived within 90s after login submit for this attempt. "
+            f"No Naukri OTP email arrived within {OTP_EMAIL_WAIT_SECONDS}s after login submit for this attempt. "
             "This is usually delivery timing or login blocked (CAPTCHA), not invalid Gmail API credentials.",
             {
                 "url": driver.current_url,
@@ -817,8 +834,8 @@ def run_otp_verification_flow(login_submit_epoch):
             )
 
         if "something went wrong" in page_text:
-            # Resubmitting the same OTP after this error has never worked (0 of 17 runs)
-            print("[OTP] Naukri server error - not resubmitting the same OTP")
+            # Seen only with 4+ logins in the last 24h; resubmitting never worked (0 of 17 runs)
+            print("[OTP] Naukri refused the login (usually its daily limit) - not resubmitting")
             break
 
         if is_transient_otp_error(page_text):

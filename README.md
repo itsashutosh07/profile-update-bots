@@ -71,7 +71,7 @@ Full automation support with:
 - ✅ OTP handling via Gmail API ⚡ **Lifetime tokens**
 - ✅ Profile headline updates
 - ✅ Rate limit detection and handling
-- ✅ Scheduled runs (5x daily - optimized for Naukri's limits)
+- ✅ Scheduled runs (5 triggers daily, kept within Naukri's login limit)
 - ✅ Screenshot logging for debugging
 - ✅ Error handling and recovery
 - ✅ **Zero maintenance** - runs indefinitely
@@ -203,11 +203,11 @@ Full automation support with:
 
 ### Run Schedule
 
-- **Frequency**: 5 times daily (optimized for Naukri's OTP limits)
+- **Frequency**: 5 triggers daily, up to 4 logins per 24 hours
 - **Times**: 5:00 AM, 8:30 AM, 11:00 AM, 2:00 PM, 5:00 PM IST
 - **Manual trigger**: Available anytime via Actions tab
 - **Token lifetime**: ♾️ Forever (if app is published)
-- **Why 5x daily?**: Maximizes visibility while respecting Naukri's 5 OTP/day limit
+- **Why are some runs skipped?**: Naukri blocks roughly the 5th login within 24 hours, so `naukri/login_limit.py` skips it
 
 ---
 

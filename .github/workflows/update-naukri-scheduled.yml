@@ -3,7 +3,8 @@ name: Update Naukri Profile (Scheduled)
 # Cron only. Paused from the dashboard via workflow disable API (no cron runs while disabled).
 on:
   schedule:
-    # Runs 5 times per day (Naukri allows max 5 OTP requests/day)
+    # Triggers 5 times per day; naukri/login_limit.py skips a run when it would be
+    # the 5th login within 24 hours, because Naukri blocks those
     # Scheduled 30-60 minutes early to account for GitHub Actions queue delays
     # Target times: 5 AM, 8:30 AM, 11 AM, 2 PM, 5 PM IST
     - cron: '0 23 * * *'   # 11:00 PM UTC = 4:30 AM IST (→ ~5:00 AM with delay)
