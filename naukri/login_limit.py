@@ -18,7 +18,7 @@ from datetime import datetime, timedelta, timezone
 
 MAX_LOGINS = 4
 WINDOW = timedelta(hours=24)
-MAX_WAIT = timedelta(hours=1)
+MAX_WAIT = timedelta(hours=4)
 IST = timezone(timedelta(hours=5, minutes=30))
 WORKFLOWS = (
     ".github/workflows/update-naukri-scheduled.yml",
