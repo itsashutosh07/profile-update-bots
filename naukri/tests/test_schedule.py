@@ -90,8 +90,9 @@ class Scheduler(unittest.TestCase):
     def test_catches_up_a_missed_target(self):
         self.check("05 Jan 14:10", [("05 Jan 11:00", OK)], ["14:10"])
 
-    def test_leaves_an_old_missed_target(self):
-        self.check("05 Jan 21:00", [("05 Jan 14:00", OK)], [])
+    def test_catches_up_even_hours_later(self):
+        self.check("05 Jan 21:00", [("05 Jan 14:00", OK)], ["21:00"])
+        self.check("06 Jan 02:00", [("05 Jan 21:00", OK)], [])
 
     def test_retries_a_late_otp_once(self):
         self.check("05 Jan 11:40", [("05 Jan 11:00", LATE)], ["11:40"])

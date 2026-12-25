@@ -16,7 +16,6 @@ from login_limit import IST, api_get
 
 TARGETS_IST = ("05:00", "08:30", "11:00", "14:00", "17:00")
 LOOK_AHEAD = timedelta(minutes=55)
-CATCH_UP = timedelta(hours=3)
 WORKFLOW = "actions/workflows/update-naukri-scheduled.yml"
 
 
@@ -51,10 +50,8 @@ def otp_was_late(run):
     )
 
 
-def reason_to_start(now, target):
-    """Why a run should start right now for the latest target, or None."""
-    if now - target >= CATCH_UP:
-        return None
+def reason_to_start(target):
+    """Why a run should start right now for the latest target, or None. A late run beats no run."""
     runs = runs_since(target)
     if not runs:
         return "has not started yet"
@@ -85,7 +82,7 @@ def main():
         print("[SCHEDULE] Scheduled updates are paused")
         return
 
-    reason = reason_to_start(now, previous)
+    reason = reason_to_start(previous)
     if reason:
         print(f"[SCHEDULE] The {previous:%H:%M} run {reason} - starting one now")
         dispatch()
