@@ -96,9 +96,11 @@ class GmailOTPReader:
         exclude_message_ids = set(exclude_message_ids or [])
         start_time = time.time()
         after_clause = self._gmail_after_clause(min_received_after)
+        last_error = None
 
         while time.time() - start_time < max_wait_seconds:
             try:
+                last_error = None
                 queries = [
                     f"from:info@naukri.com subject:OTP{after_clause}",
                     f"from:@{sender_filter} subject:OTP{after_clause}",
@@ -181,7 +183,7 @@ class GmailOTPReader:
                     )
                     best = candidates[0]
                     print(
-                        f"[Gmail] ✓ Found OTP: {best['otp']} "
+                        f"[Gmail] ✓ Found OTP "
                         f"(message {best['message_id'][:8]}…, subject: {best['subject']!r})"
                     )
                     return best
@@ -198,7 +200,12 @@ class GmailOTPReader:
 
             except Exception as e:
                 print(f"[Gmail] Error reading emails: {str(e)}")
+                last_error = e
                 time.sleep(5)
+
+        if last_error:
+            # Gmail itself is failing, which is not the same as a late email
+            raise last_error
 
         print("[Gmail] ✗ Timeout waiting for OTP (no qualifying Naukri OTP email for this login attempt)")
         return None
@@ -283,19 +290,13 @@ def get_otp_from_gmail(
     Convenience function to get OTP from Gmail.
 
     Returns:
-        dict with otp, message_id, subject, internal_date_ms — or None on failure
+        dict with otp, message_id, subject, internal_date_ms — or None if no email arrived.
+        Raises if Gmail cannot be read (expired token, missing credentials).
     """
-    try:
-        reader = GmailOTPReader()
-        return reader.get_latest_otp(
-            sender_filter=sender_filter,
-            max_wait_seconds=max_wait_seconds,
-            min_received_after=min_received_after,
-            exclude_message_ids=exclude_message_ids,
-            require_internal_date_after_ms=require_internal_date_after_ms,
-        )
-    except Exception as e:
-        print(f"[Gmail] Failed to get OTP: {str(e)}")
-        if "Missing Gmail credentials" in str(e) or "invalid_grant" in str(e).lower():
-            print("[Gmail] This looks like a Gmail API credential/configuration problem.")
-        return None
+    return GmailOTPReader().get_latest_otp(
+        sender_filter=sender_filter,
+        max_wait_seconds=max_wait_seconds,
+        min_received_after=min_received_after,
+        exclude_message_ids=exclude_message_ids,
+        require_internal_date_after_ms=require_internal_date_after_ms,
+    )

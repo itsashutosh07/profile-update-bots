@@ -1,0 +1,29 @@
+name: Naukri Scheduler
+
+# Starts "Update Naukri Profile (Scheduled)" at the target times in naukri/scheduler.py.
+# Does nothing while that workflow is paused from the dashboard.
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+# One check at a time, so two checks cannot start the same run twice
+concurrency:
+  group: naukri-scheduler
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Start the update if one is due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 naukri/scheduler.py

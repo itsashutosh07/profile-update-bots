@@ -151,14 +151,7 @@ naukri/
 
 ### Schedule
 
-**Runs once daily:**
-- 00:30 UTC (06:00 AM IST)
-
-**Why once daily?**
-- Prevents OTP rate limiting
-- Avoids account restrictions
-- Still keeps profile active
-- Manual trigger available anytime
+Runs at 5:00 AM, 8:30 AM, 11:00 AM, 2:00 PM and 5:00 PM IST, with at most 4 logins per 24 hours.
 
 ---
 
@@ -254,36 +247,13 @@ Screenshots saved in: `Logs Screenshot/DD-MM-YY_HH-MM_AM/`
 
 ## 🔧 Configuration
 
-### Change Update Frequency
+### Change Run Times
 
-Edit `.github/workflows/update-profile.yml`:
-
-```yaml
-schedule:
-  # Current: Every 6 hours (4x daily)
-  - cron: '0 */6 * * *'
-  
-  # Every 8 hours (3x daily)
-  - cron: '0 */8 * * *'
-  
-  # Every 12 hours (2x daily)
-  - cron: '0 */12 * * *'
-  
-  # Daily at 9 AM UTC
-  - cron: '0 9 * * *'
-```
-
-⚠️ **Warning**: More frequent updates may trigger rate limits!
+Edit `TARGETS_IST` in `scheduler.py`. Keep it at 5 or fewer: Naukri blocks roughly the 5th login within 24 hours.
 
 ### Customize Profile Text
 
-Edit `update.py` around line 342:
-
-```python
-updated_text = (
-    "Your custom resume headline with keywords"
-)
-```
+Change the `NAUKRI_HEADLINE` secret in the repository settings.
 
 **Tips:**
 - Include relevant keywords
@@ -294,43 +264,27 @@ updated_text = (
 
 ## 🔍 Troubleshooting
 
-### Common Issues
+### Results
 
-#### 1. OTP Not Detected
-**Symptoms**: Logs show "No OTP required" but OTP was sent
+| Result | What happened | What the bot does |
+|--------|---------------|-------------------|
+| ✅ `SUCCESS` | Headline saved | Nothing more |
+| 🕒 `RATE_LIMITED` | Already 4 logins in 24 hours | Next target time tries again (about one run a day) |
+| 🛡️ `CAPTCHA_BLOCKED` | Naukri asked for a CAPTCHA | Next target time tries again |
+| 🚫 `LOGIN_REFUSED` | Naukri rejected a correct login ("Oops! Something went wrong") | Next target time tries again |
+| 📭 `OTP_LATE` | No OTP email within 4 minutes | The scheduler retries once |
+| ❌ `FAILED` | Something the bot does not recognise | **Needs you**: read the `[RESULT]` lines in the log |
 
-**Solution**:
-- Check Gmail API credentials
-- Verify all 3 Gmail secrets are added
-- Ensure test user is configured in Google Cloud
-- Check screenshots for actual page state
+For `FAILED`, the usual causes are:
+- **"Could not read Gmail"**: create a new token with `get_gmail_token.py` and update `GMAIL_REFRESH_TOKEN`
+- **"neither an OTP form nor a CAPTCHA"**: the log shows what was on screen. If it says the login details are invalid, check `NAUKRI_EMAIL` and `NAUKRI_PASSWORD`
+- **"could not save the headline"**: Naukri probably changed its profile page; check the screenshots
 
-#### 2. Rate Limited
-**Symptoms**: "Require OTP to login, but you have reached max limit"
+### Tests
 
-**Solution**:
-- **This is normal!** Bot handles it gracefully
-- Wait 24 hours
-- Reduce update frequency
-- Don't manually test too often
-
-#### 3. Login Fails
-**Symptoms**: Still on login page after OTP
-
-**Solution**:
-- Verify `NAUKRI_EMAIL` and `NAUKRI_PASSWORD`
-- Check if password has special characters (may need escaping)
-- Review screenshot artifacts
-- Try manual login to verify credentials
-
-#### 4. Gmail API Errors
-**Symptoms**: "Failed to retrieve OTP from Gmail"
-
-**Solutions**:
-- Refresh token expired → Regenerate using `get_gmail_token.py`
-- Check Gmail API is enabled in Google Cloud Console
-- Verify email is added as test user
-- Check credential names match exactly
+```bash
+python naukri/tests/test_bot.py
+```
 
 ### Debug Steps
 

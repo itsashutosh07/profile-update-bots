@@ -203,11 +203,24 @@ Full automation support with:
 
 ### Run Schedule
 
-- **Frequency**: 5 triggers daily, up to 4 logins per 24 hours
-- **Times**: 5:00 AM, 8:30 AM, 11:00 AM, 2:00 PM, 5:00 PM IST
+- **Times**: 5:00 AM, 8:30 AM, 11:00 AM, 2:00 PM, 5:00 PM IST (set in `naukri/scheduler.py`)
+- **How**: GitHub starts cron runs hours late, so a check runs every 30 minutes and starts the bot at the target times
+- **Login limit**: Naukri blocks roughly the 5th login within 24 hours, so `naukri/login_limit.py` allows 4. One run a day is a spare
 - **Manual trigger**: Available anytime via Actions tab
 - **Token lifetime**: ♾️ Forever (if app is published)
-- **Why are some runs skipped?**: Naukri blocks roughly the 5th login within 24 hours, so `naukri/login_limit.py` skips it
+
+### What Each Result Means
+
+| Result | What happened | What the bot does |
+|--------|---------------|-------------------|
+| ✅ `SUCCESS` | Headline saved | Nothing more |
+| 🕒 `RATE_LIMITED` | Already 4 logins in 24 hours | Next target time tries again (about one run a day) |
+| 🛡️ `CAPTCHA_BLOCKED` | Naukri asked for a CAPTCHA | Next target time tries again |
+| 🚫 `LOGIN_REFUSED` | Naukri rejected a correct login ("Oops! Something went wrong") | Next target time tries again |
+| 📭 `OTP_LATE` | No OTP email within 4 minutes | The scheduler retries once |
+| ❌ `FAILED` | Something the bot does not recognise | **Needs you**: read the `[RESULT]` lines in the log |
+
+Only `FAILED` turns a run red. Results are defined in `naukri/results.py`.
 
 ---
 
@@ -220,8 +233,15 @@ profile-update-bot/
 │
 ├── naukri/                            # Naukri.com automation
 │   ├── README.md                      # Naukri-specific documentation
-│   ├── update.py                      # Main bot script
-│   ├── gmail_otp_reader.py           # Gmail API OTP reader
+│   ├── update.py                      # Runs the bot: login, headline, result
+│   ├── login.py, otp.py, captcha.py   # Logging in
+│   ├── headline.py                    # Saving the headline
+│   ├── browser.py                     # Chrome setup
+│   ├── results.py                     # Every way a run can end
+│   ├── login_limit.py                 # Keeps logins within Naukri's limit
+│   ├── scheduler.py                   # Target times
+│   ├── gmail_otp_reader.py            # Gmail API OTP reader
+│   ├── tests/                         # Bot tests against a fake Naukri site
 │   ├── requirements.txt               # Python dependencies
 │   │
 │   ├── GET_STARTED.md                 # Quick start guide
@@ -233,7 +253,10 @@ profile-update-bot/
 │
 ├── .github/
 │   └── workflows/
-│       └── update-profile.yml         # GitHub Actions workflow
+│       ├── naukri-scheduler.yml       # Checks every 30 minutes, starts the bot when due
+│       ├── update-naukri-scheduled.yml  # Scheduled runs
+│       ├── update-profile.yml         # Manual runs
+│       └── naukri-profile-update-reusable.yml  # The steps both use
 │
 └── instahyre/                         # 🚧 Coming Soon
     └── README.md                      # Instahyre automation (planned)

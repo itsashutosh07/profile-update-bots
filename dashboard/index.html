@@ -967,7 +967,7 @@
             </div>
             <div class="bot-schedule-actions">
                 <span class="schedule-pill pending" id="schedulePill" aria-live="polite">…</span>
-                <label class="toggle-switch" title="Enable or pause cron-based Naukri profile updates">
+                <label class="toggle-switch" title="Enable or pause scheduled Naukri profile updates">
                     <input type="checkbox" id="scheduleToggle" disabled
                            aria-label="Toggle Naukri scheduled profile updates">
                     <span class="toggle-slider"></span>
@@ -1069,7 +1069,44 @@
         const RUNS_PER_WORKFLOW = 20;
         const SCHEDULE_TOGGLE_POLL_MS = 20000;
         const OUTCOME_CACHE_KEY = 'naukri_run_outcomes_v1';
-        const BOT_OUTCOMES = new Set(['SUCCESS', 'FAILED', 'CAPTCHA_BLOCKED', 'RATE_LIMITED']);
+        // Every way a run can end (see naukri/results.py). "marker" is the workflow step that ran.
+        const RESULTS = {
+            SUCCESS: {
+                marker: 'Mark profile updated', label: 'SUCCESS', icon: '✅',
+                badge: 'status-success', box: 'success-box', title: 'Profile Updated',
+                description: 'Profile headline was successfully updated on Naukri.com', next: null,
+            },
+            RATE_LIMITED: {
+                marker: 'Mark as Rate Limited', label: 'RATE LIMITED', icon: '🕒',
+                badge: 'status-warning', box: 'warning-box', title: 'Rate Limited',
+                description: 'Naukri allows about 4 logins per 24 hours, so this run did not update the profile.',
+                next: 'Expected about once a day. The next scheduled run will try again.',
+            },
+            CAPTCHA_BLOCKED: {
+                marker: 'Mark as CAPTCHA blocked', label: 'CAPTCHA', icon: '🛡️',
+                badge: 'status-captcha', box: 'warning-box', title: 'CAPTCHA Blocked',
+                description: 'Naukri asked for a CAPTCHA, so the profile was not updated.',
+                next: 'The next scheduled run will try again. If it keeps happening, log in once yourself in a browser.',
+            },
+            LOGIN_REFUSED: {
+                marker: 'Mark as login refused', label: 'LOGIN REFUSED', icon: '🚫',
+                badge: 'status-warning', box: 'warning-box', title: 'Login Refused',
+                description: 'Naukri rejected a correct login ("Oops! Something went wrong"), so the profile was not updated.',
+                next: 'Usually its login limit. The next scheduled run will try again.',
+            },
+            OTP_LATE: {
+                marker: 'Mark as OTP late', label: 'OTP LATE', icon: '📭',
+                badge: 'status-warning', box: 'warning-box', title: 'OTP Email Late',
+                description: "Naukri's OTP email did not arrive in time, so the profile was not updated.",
+                next: 'The scheduler starts one retry automatically.',
+            },
+            FAILED: {
+                marker: null, label: 'FAILURE', icon: '❌',
+                badge: 'status-failure', box: 'error-box', title: 'Failed',
+                description: 'Something happened that the bot does not recognise.',
+                next: 'This one needs a look: open the logs, the "[RESULT]" lines say what was on screen.',
+            },
+        };
         const NAUKRI_RUN_WORKFLOW_NAMES = new Set([
             'Update Naukri Profile',
             'Update Naukri Profile (Scheduled)',
@@ -1181,8 +1218,8 @@
                     meta.textContent = 'Starting GitHub Actions workflow…';
                 } else {
                     meta.textContent = enabled
-                        ? 'Scheduled workflow enabled — up to 5 cron runs per day.'
-                        : 'Scheduled workflow disabled — no cron runs until turned back on.';
+                        ? 'Scheduled workflow enabled — up to 5 runs per day.'
+                        : 'Scheduled workflow disabled — no scheduled runs until turned back on.';
                 }
             }
 
@@ -1300,7 +1337,7 @@
 
             if (!targetEnabled) {
                 const ok = window.confirm(
-                    'Pause Naukri scheduled profile updates?\n\nThe scheduled workflow will be disabled (no new cron runs in Actions). Manual runs still work.'
+                    'Pause Naukri scheduled profile updates?\n\nThe scheduled workflow will be disabled (no new scheduled runs in Actions). Manual runs still work.'
                 );
                 if (!ok) {
                     toggle.checked = previous;
@@ -1532,93 +1569,28 @@
             return jobs?.find((j) => j.name === 'update' || j.name.endsWith(' / update'));
         }
 
-        // Resolve bot outcome from workflow marker steps (matches run_status.json)
-        function getJobSteps(jobs) {
-            const updateJob = findUpdateJob(jobs);
-            return {
-                updateJob,
-                statusCheckStep: updateJob?.steps?.find(s => s.name === 'Check run status'),
-                updateStep: updateJob?.steps?.find(s => s.name === 'Run update script'),
-                profileUpdatedMarker: updateJob?.steps?.find(s => s.name === 'Mark profile updated'),
-                rateLimitMarker: updateJob?.steps?.find(s => s.name === 'Mark as Rate Limited'),
-                captchaMarker: updateJob?.steps?.find(s => s.name === 'Mark as CAPTCHA blocked'),
-            };
-        }
-
-        function stepRan(step) {
-            return step && step.conclusion === 'success';
-        }
-
         function resolveBotStatusFromJobs(jobs) {
-            if (!jobs || jobs.length === 0) return null;
-            const steps = getJobSteps(jobs);
-            if (stepRan(steps.profileUpdatedMarker)) return 'SUCCESS';
-            if (stepRan(steps.captchaMarker)) return 'CAPTCHA_BLOCKED';
-            if (stepRan(steps.rateLimitMarker)) return 'RATE_LIMITED';
-            if (steps.statusCheckStep?.conclusion === 'failure') return 'FAILED';
-            if (steps.updateStep?.conclusion === 'failure') return 'FAILED';
-            // Runs after CAPTCHA/rate marker steps but before "Mark profile updated"
-            if (
-                stepRan(steps.statusCheckStep) &&
-                stepRan(steps.updateStep) &&
-                steps.captchaMarker &&
-                steps.captchaMarker.conclusion === 'skipped' &&
-                steps.rateLimitMarker &&
-                steps.rateLimitMarker.conclusion === 'skipped'
-            ) {
-                return 'SUCCESS';
-            }
-            return null;
+            const job = findUpdateJob(jobs);
+            if (!job) return null;
+            const ran = (name) => job.steps?.some((s) => s.name === name && s.conclusion === 'success');
+            const marked = Object.keys(RESULTS).find((key) => RESULTS[key].marker && ran(RESULTS[key].marker));
+            if (marked) return marked;
+            return job.conclusion === 'failure' ? 'FAILED' : null;
         }
 
         function getRunDisplayBadge(run) {
-            const bot = run.botStatus;
-            if (bot === 'SUCCESS') {
-                return { statusClass: 'status-success', statusText: 'SUCCESS' };
-            }
-            if (bot === 'CAPTCHA_BLOCKED') {
-                return { statusClass: 'status-captcha', statusText: 'CAPTCHA' };
-            }
-            if (bot === 'RATE_LIMITED') {
-                return { statusClass: 'status-warning', statusText: 'LOGIN LIMIT' };
-            }
-            if (bot === 'FAILED') {
-                return { statusClass: 'status-failure', statusText: 'FAILURE' };
-            }
+            const result = RESULTS[run.botStatus];
+            if (result) return { statusClass: result.badge, statusText: result.label };
             return {
                 statusClass: getStatusClass(run.status, run.conclusion),
                 statusText: getStatusText(run.status, run.conclusion),
             };
         }
 
-        // Detect actual status from job steps
-        function detectActualStatus(jobs) {
-            const bot = resolveBotStatusFromJobs(jobs);
-            if (bot === 'SUCCESS') {
-                return { status: 'success-verified', message: '✅ Profile updated successfully', icon: '✅' };
-            }
-            if (bot === 'CAPTCHA_BLOCKED') {
-                return { status: 'captcha-blocked', message: '🛡️ Blocked by CAPTCHA (profile not updated)', icon: '🛡️' };
-            }
-            if (bot === 'RATE_LIMITED') {
-                return { status: 'rate-limited', message: '🕒 Login limit reached — skipped until the next run', icon: '🕒' };
-            }
-            if (bot === 'FAILED') {
-                return { status: 'failure', message: '❌ Update failed — see logs', icon: '❌' };
-            }
-            if (!jobs || jobs.length === 0) {
-                return { status: 'unknown', message: null, icon: '' };
-            }
-            const updateJob = findUpdateJob(jobs);
-            if (updateJob?.conclusion === 'failure') {
-                return { status: 'failure', message: 'Workflow failed', icon: '❌' };
-            }
-            return { status: 'unknown', message: 'Open card for details', icon: '❓' };
-        }
-
         // Get trigger type icon and text
         function getTriggerInfo(event, actor) {
-            if (event === 'schedule') {
+            // Scheduled runs are started by the scheduler workflow; older ones came straight from cron
+            if (event === 'schedule' || actor === 'github-actions[bot]') {
                 return { icon: '🤖', text: 'Scheduled', class: 'trigger-schedule' };
             } else if (event === 'workflow_dispatch') {
                 return { icon: '👤', text: `Manual (${actor})`, class: 'trigger-manual' };
@@ -1648,125 +1620,25 @@
             return 'status-skipped';
         }
 
-        // Parse detailed status from job steps (uses same markers as run_status.json)
+        // Text for the back of a run card
         function parseDetailedStatus(jobs) {
-            if (!jobs || jobs.length === 0) {
+            const botStatus = resolveBotStatusFromJobs(jobs);
+            const result = RESULTS[botStatus];
+            if (result) {
                 return {
-                    actualStatus: 'Unknown',
-                    statusIcon: '❓',
-                    statusClass: 'warning-box',
-                    description: 'Could not fetch job details',
-                    errorInfo: null,
-                    botStatus: null,
+                    actualStatus: result.title,
+                    statusIcon: result.icon,
+                    statusClass: result.box,
+                    description: result.description,
+                    errorInfo: result.next,
+                    botStatus,
                 };
             }
-
-            const steps = getJobSteps(jobs);
-            if (!steps.updateJob) {
-                return {
-                    actualStatus: 'Unknown Job',
-                    statusIcon: '❓',
-                    statusClass: 'warning-box',
-                    description: 'Update job not found in workflow',
-                    errorInfo: null,
-                    botStatus: null,
-                };
-            }
-
-            const failedSteps = steps.updateJob.steps?.filter(s => s.conclusion === 'failure') || [];
-
-            if (stepRan(steps.profileUpdatedMarker)) {
-                return {
-                    actualStatus: 'Profile Updated',
-                    statusIcon: '✅',
-                    statusClass: 'success-box',
-                    description: 'Profile headline was successfully updated on Naukri.com',
-                    errorInfo: null,
-                    botStatus: 'SUCCESS',
-                };
-            }
-
-            if (
-                stepRan(steps.statusCheckStep) &&
-                stepRan(steps.updateStep) &&
-                steps.captchaMarker &&
-                steps.captchaMarker.conclusion === 'skipped' &&
-                steps.rateLimitMarker &&
-                steps.rateLimitMarker.conclusion === 'skipped'
-            ) {
-                return {
-                    actualStatus: 'Profile Updated',
-                    statusIcon: '✅',
-                    statusClass: 'success-box',
-                    description: 'Profile headline was successfully updated on Naukri.com (inferred from workflow steps)',
-                    errorInfo: null,
-                    botStatus: 'SUCCESS',
-                };
-            }
-
-            if (stepRan(steps.captchaMarker)) {
-                return {
-                    actualStatus: 'CAPTCHA Blocked',
-                    statusIcon: '🛡️',
-                    statusClass: 'warning-box',
-                    description: 'Naukri showed bot protection (CAPTCHA). The profile was not updated.',
-                    errorInfo: 'Retry on the next scheduled run, or log in once manually in a browser to clear the challenge.',
-                    botStatus: 'CAPTCHA_BLOCKED',
-                };
-            }
-
-            if (stepRan(steps.rateLimitMarker)) {
-                return {
-                    actualStatus: 'Login limit reached',
-                    statusIcon: '🕒',
-                    statusClass: 'warning-box',
-                    description: 'Naukri allows about 4 logins per 24 hours, so this run did not log in. This is expected, not an error.',
-                    errorInfo: 'The next scheduled run will try again.',
-                    botStatus: 'RATE_LIMITED',
-                };
-            }
-
-            if (steps.statusCheckStep?.conclusion === 'failure' || steps.updateStep?.conclusion === 'failure') {
-                const errorDetails = failedSteps.map(s => `"${s.name}"`).join(', ');
-                return {
-                    actualStatus: 'Failed',
-                    statusIcon: '❌',
-                    statusClass: 'error-box',
-                    description: 'The profile update script encountered an error and failed to complete.',
-                    errorInfo: errorDetails
-                        ? `Failed steps: ${errorDetails}. Check complete logs for OTP/Gmail/login details.`
-                        : 'Check the complete logs for error details.',
-                    botStatus: 'FAILED',
-                };
-            }
-
-            if (steps.statusCheckStep?.conclusion === 'success' && steps.updateStep?.conclusion === 'success') {
-                return {
-                    actualStatus: 'Completed (unconfirmed)',
-                    statusIcon: '⚠️',
-                    statusClass: 'warning-box',
-                    description: 'Workflow finished without error, but no "profile updated" marker (older run or missing run_status.json).',
-                    errorInfo: 'Check complete logs and run_status.json in artifacts.',
-                    botStatus: null,
-                };
-            }
-
-            if (steps.updateJob.conclusion === 'failure') {
-                return {
-                    actualStatus: 'Failed',
-                    statusIcon: '❌',
-                    statusClass: 'error-box',
-                    description: 'Workflow failed',
-                    errorInfo: 'Check complete logs for error details',
-                    botStatus: 'FAILED',
-                };
-            }
-
             return {
                 actualStatus: 'Unknown',
                 statusIcon: '❓',
                 statusClass: 'warning-box',
-                description: 'Could not determine outcome from workflow steps',
+                description: 'The run has no recorded result (cancelled, still running, or an older run).',
                 errorInfo: null,
                 botStatus: null,
             };
@@ -1806,7 +1678,7 @@
             for (const run of runs) {
                 if (run.status !== 'completed') continue;
                 const known = cached[outcomeCacheKey(run)];
-                if (BOT_OUTCOMES.has(known)) {
+                if (RESULTS[known]) {
                     run.botStatus = known;
                 } else if (run.conclusion === 'failure') {
                     run.botStatus = 'FAILED';
@@ -2016,61 +1888,28 @@
             }
         }
 
-        // Bucket each run for header stats (every run lands in exactly one category)
-        function bucketRunForStats(run) {
-            const bot = run.botStatus;
-            if (bot === 'SUCCESS') return 'verifiedSuccess';
-            if (bot === 'CAPTCHA_BLOCKED') return 'captcha';
-            if (bot === 'RATE_LIMITED') return 'rateLimited';
-            if (bot === 'FAILED') return 'failed';
-            if (run.conclusion === 'failure') return 'failed';
-            if (run.conclusion === 'success') {
-                // Green GitHub job without a profile marker (legacy run or not job-enriched yet)
-                return 'githubSuccess';
-            }
-            return 'other';
-        }
-
-        // Calculate statistics (verified profile update = SUCCESS marker; githubSuccess = workflow green only)
+        // Header numbers. Every run lands in exactly one group.
         function calculateStats(runs) {
-            const total = runs.length;
-            let verifiedSuccess = 0;
-            let githubSuccess = 0;
-            let failed = 0;
-            let captcha = 0;
-            let rateLimited = 0;
+            const counts = Object.fromEntries(Object.keys(RESULTS).map((key) => [key, 0]));
+            let unchecked = 0;
             let other = 0;
-
             runs.forEach((run) => {
-                const bucket = bucketRunForStats(run);
-                if (bucket === 'verifiedSuccess') verifiedSuccess += 1;
-                else if (bucket === 'githubSuccess') githubSuccess += 1;
-                else if (bucket === 'failed') failed += 1;
-                else if (bucket === 'captcha') captcha += 1;
-                else if (bucket === 'rateLimited') rateLimited += 1;
+                if (RESULTS[run.botStatus]) counts[run.botStatus] += 1;
+                else if (run.conclusion === 'failure') counts.FAILED += 1;
+                else if (run.conclusion === 'success') unchecked += 1;
                 else other += 1;
             });
 
-            // Only count runs whose outcome is known and that were allowed to log in
-            const checked = runs.filter((run) => run.botStatus && run.botStatus !== 'RATE_LIMITED').length;
-            const successRate = checked > 0 ? Math.round((verifiedSuccess / checked) * 100) : null;
-            const lastRun = runs[0];
-            let lastStatus = 'N/A';
-            if (lastRun) {
-                lastStatus = getRunDisplayBadge(lastRun).statusText;
-            }
-
+            // Rate limited runs were held back on purpose; unchecked ones would drag the rate down
+            const checked = runs.filter((run) => RESULTS[run.botStatus] && run.botStatus !== 'RATE_LIMITED').length;
             return {
-                total,
-                checked,
-                profileSuccess: verifiedSuccess,
-                githubSuccess,
-                failed,
-                captcha,
-                rateLimited,
+                total: runs.length,
+                counts,
+                unchecked,
                 other,
-                successRate,
-                lastStatus,
+                checked,
+                successRate: checked > 0 ? Math.round((counts.SUCCESS / checked) * 100) : null,
+                lastStatus: runs[0] ? getRunDisplayBadge(runs[0]).statusText : 'N/A',
             };
         }
 
@@ -2080,25 +1919,18 @@
             document.getElementById('totalRuns').textContent = stats.total;
             const rateEl = document.getElementById('successRate');
             rateEl.textContent = stats.successRate === null ? '-' : `${stats.successRate}%`;
-            rateEl.title = `${stats.profileSuccess} confirmed updates out of ${stats.checked} checked runs`;
+            rateEl.title = `${stats.counts.SUCCESS} confirmed updates out of ${stats.checked} checked runs`;
             document.getElementById('lastRun').textContent = stats.lastStatus;
 
-            let breakdownHTML = `<span class="status-pill" title="Profile updated (marker step ran)">✅ ${stats.profileSuccess}</span>`;
-            if (stats.githubSuccess > 0) {
-                breakdownHTML += `<span class="status-pill other" title="GitHub job succeeded; profile marker not confirmed (often older runs or not yet loaded)">📋 ${stats.githubSuccess}</span>`;
-            }
-            if (stats.failed > 0) {
-                breakdownHTML += `<span class="status-pill failure">❌ ${stats.failed}</span>`;
-            }
-            if (stats.captcha > 0) {
-                breakdownHTML += `<span class="status-pill other">🛡️ ${stats.captcha}</span>`;
-            }
-            if (stats.rateLimited > 0) {
-                breakdownHTML += `<span class="status-pill other" title="Skipped to stay within Naukri's login limit">🕒 ${stats.rateLimited}</span>`;
-            }
-            if (stats.other > 0) {
-                breakdownHTML += `<span class="status-pill other" title="Cancelled, in progress, or unknown">❓ ${stats.other}</span>`;
-            }
+            const pill = (cls, title, text) => `<span class="status-pill ${cls}" title="${title}">${text}</span>`;
+            let breakdownHTML = '';
+            Object.entries(RESULTS).forEach(([key, result]) => {
+                if (key !== 'SUCCESS' && !stats.counts[key]) return;
+                const cls = key === 'SUCCESS' ? '' : key === 'FAILED' ? 'failure' : 'other';
+                breakdownHTML += pill(cls, result.title, `${result.icon} ${stats.counts[key]}`);
+            });
+            if (stats.unchecked > 0) breakdownHTML += pill('other', 'Green on GitHub, result not checked', `📋 ${stats.unchecked}`);
+            if (stats.other > 0) breakdownHTML += pill('other', 'Cancelled, in progress, or unknown', `❓ ${stats.other}`);
             document.getElementById('statusBreakdown').innerHTML = breakdownHTML;
         }
 

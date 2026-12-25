@@ -1,21 +1,24 @@
 """
-Skip a run when another login would exceed Naukri's limit.
+Hold back a run when another login would exceed Naukri's limit.
 
 Across 110 runs (Nov-Dec 2026), no login was blocked with up to 3 successful logins
 in the previous 24 hours; with 4 or more, Naukri usually answered with "Oops!
-something went wrong" or a CAPTCHA. So allow at most 4 per rolling 24 hours.
+something went wrong" or a CAPTCHA. So allow at most 4 per rolling 24 hours: wait
+if a login frees up within the hour, otherwise skip the run.
 
 Runs before the bot in GitHub Actions, standard library only. If the GitHub API
 cannot be read, the run is allowed.
 """
 import json
 import os
+import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
 MAX_LOGINS = 4
 WINDOW = timedelta(hours=24)
+MAX_WAIT = timedelta(hours=1)
 IST = timezone(timedelta(hours=5, minutes=30))
 WORKFLOWS = (
     ".github/workflows/update-naukri-scheduled.yml",
@@ -35,16 +38,16 @@ def api_get(path):
         return json.load(response)
 
 
-def recent_logins(now, get=api_get):
+def recent_logins(now):
     """Times of successful profile updates in the window, oldest first."""
     # One extra hour covers runs that were created before the window but logged in inside it
     since = (now - WINDOW - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    runs = get(f"actions/runs?per_page=100&created={urllib.parse.quote('>=' + since)}")["workflow_runs"]
+    runs = api_get(f"actions/runs?per_page=100&created={urllib.parse.quote('>=' + since)}")["workflow_runs"]
     times = []
     for run in runs:
         if run["conclusion"] != "success" or run["path"].split("@")[0] not in WORKFLOWS:
             continue
-        for job in get(f"actions/runs/{run['id']}/jobs")["jobs"]:
+        for job in api_get(f"actions/runs/{run['id']}/jobs")["jobs"]:
             for step in job["steps"]:
                 if step["name"] == "Mark profile updated" and step["conclusion"] == "success":
                     done = datetime.fromisoformat(step["completed_at"].replace("Z", "+00:00"))
@@ -54,20 +57,28 @@ def recent_logins(now, get=api_get):
 
 
 def main():
-    try:
-        logins = recent_logins(datetime.now(timezone.utc))
-    except Exception as e:
-        print(f"[LIMIT] Could not read recent runs ({type(e).__name__}: {e}); continuing")
-        return
+    while True:
+        now = datetime.now(timezone.utc)
+        try:
+            logins = recent_logins(now)
+        except Exception as e:
+            print(f"[LIMIT] Could not read recent runs ({type(e).__name__}: {e}); continuing")
+            return
 
-    print(f"[LIMIT] Successful logins in the last 24h: {len(logins)} (limit {MAX_LOGINS})")
-    for login in logins:
-        print(f"[LIMIT]   {login.astimezone(IST):%d %b %H:%M} IST")
-    if len(logins) < MAX_LOGINS:
-        return
+        print(f"[LIMIT] Successful logins in the last 24h: {len(logins)} (limit {MAX_LOGINS})")
+        for login in logins:
+            print(f"[LIMIT]   {login.astimezone(IST):%d %b %H:%M} IST")
+        if len(logins) < MAX_LOGINS:
+            return
 
-    free_at = (logins[-MAX_LOGINS] + WINDOW).astimezone(IST)
-    print(f"[LIMIT] Skipping this run. Next login allowed from {free_at:%d %b %H:%M} IST")
+        free_at = logins[-MAX_LOGINS] + WINDOW
+        free_at_text = f"{free_at.astimezone(IST):%d %b %H:%M} IST"
+        if free_at - now > MAX_WAIT:
+            break
+        print(f"[LIMIT] Waiting for the next free login at {free_at_text}", flush=True)
+        time.sleep((free_at - now).total_seconds() + 5)
+
+    print(f"[LIMIT] Skipping this run. Next login allowed from {free_at_text}")
     with open(os.environ["GITHUB_OUTPUT"], "a") as f:
         f.write("allowed=false\n")
     with open(os.environ["GITHUB_ENV"], "a") as f:
