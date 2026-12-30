@@ -1,0 +1,15 @@
+name: Update Naukri Profile (Manual)
+
+# Manual runs only; stays enabled when scheduled cron is paused from the dashboard.
+on:
+  workflow_dispatch:
+
+# "actions: read" lets naukri/login_limit.py count recent logins
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  update:
+    uses: ./.github/workflows/naukri-profile-update-reusable.yml
+    secrets: inherit

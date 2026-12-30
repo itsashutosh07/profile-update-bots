@@ -1,0 +1,63 @@
+# Naukri Profile Bot
+
+Keeps your [Naukri.com](https://www.naukri.com) profile looking recently updated. It logs in a few times a day and saves your resume headline again, so you don't have to.
+
+It runs for free on GitHub Actions, reads the login OTP from your Gmail by itself, and comes with a dashboard for your phone and computer.
+
+**[See a live dashboard](https://itsashutosh07.github.io/profile-update-bots/)** · **[Set up your own](docs/SETUP.md)**
+
+![The dashboard on a computer](docs/images/dashboard-desktop.png)
+
+## What it does
+
+1. Opens Naukri in a real Chrome browser on GitHub's servers and logs in with your email and password.
+2. Waits for Naukri's OTP email, reads the code through the Gmail API, and enters it.
+3. Opens your profile, saves your resume headline again, and checks that Naukri accepted it.
+4. Records how the run ended. The dashboard shows it.
+
+The headline text stays the same unless you change it. Nothing else on your profile is touched.
+
+## Set up your own
+
+Follow **[docs/SETUP.md](docs/SETUP.md)**. You need:
+
+- a GitHub account (free)
+- a Naukri account that logs in with an email and password
+- the Gmail account that receives Naukri's OTP emails
+- a computer with Python 3.9 or newer, used once
+
+No server, credit card or coding is needed.
+
+## What to expect
+
+- **2 to 4 updates a day.** The bot aims for 5:00 AM, 8:30 AM, 11:00 AM, 2:00 PM and 5:00 PM IST, but GitHub often starts scheduled jobs hours late. In the last week of December 2026 that meant 2 or 3 updates a day.
+- **Never more than 4 logins in 24 hours.** Naukri starts refusing logins around the 5th, so the bot holds itself back.
+- **Some runs won't update your profile,** for example when Naukri shows a CAPTCHA. The bot tries again at the next time by itself.
+
+| Result | What happened | What to do |
+|---|---|---|
+| Updated | Your headline was saved | Nothing |
+| Rate limited | Already 4 logins in 24 hours | Nothing, the next run tries again |
+| CAPTCHA | Naukri asked for a CAPTCHA | Nothing. If it repeats for days, log in to Naukri once yourself |
+| Login refused | Naukri rejected a correct login | Nothing, the next run tries again |
+| OTP late | No OTP email within 4 minutes | Nothing, the bot retries once |
+| **Failed** | Something the bot does not recognise | Check [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) |
+
+## Documentation
+
+| Guide | What it covers |
+|---|---|
+| [Setup](docs/SETUP.md) | From nothing to a running bot, step by step |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Error messages and their fixes |
+| [How it works](docs/HOW_IT_WORKS.md) | Files, workflows, schedule, tests, and how to change things |
+| [Security and privacy](SECURITY.md) | What is secret, what is public, and what to do if something leaks |
+
+## Before you use it
+
+Naukri does not offer or approve this bot. Automated logins may go against its terms, and it could restrict your account. Use it only for your own profile, and at your own risk.
+
+This project is not connected to Naukri.com or Info Edge.
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,15 @@
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Sensitive credentials
+**/gmail_credentials.txt
+**/.env
+**/credentials.json
+**/token.json
+dashboard/login.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.so

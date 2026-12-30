@@ -1,0 +1,19 @@
+# Environment variables
+.env
+gmail_credentials.txt
+token.json
+credentials.json
+
+# Python
+__pycache__/
+.venv/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# ChromeDriver logs
+chromedriver.log
+
+# Screenshots (optional - uncomment if you don't want to track logs)
+Logs Screenshot/

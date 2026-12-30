@@ -1,0 +1,2518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://api.fontshare.com; font-src 'self' https://cdn.fontshare.com; connect-src 'self' https://api.github.com https://abacus.jasoncameron.dev; img-src 'self' data:;">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>Naukri Profile Bot - Dashboard</title>
+    <link rel="icon" type="image/svg+xml" href="naukri.svg">
+    <link href="https://api.fontshare.com/v2/css?f[]=satoshi@700,500,400&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --page: #0c0e14;
+            --panel: #14171f;
+            --line: #252a37;
+            --text: #e6e9f0;
+            --muted: #99a1b3;
+            --blue: #265DF5;
+            --blue-text: #93b1ff;
+            --good: #34d399;
+            --warn: #fbbf24;
+            --bad: #f87171;
+            --none: #5b6474;
+            --ease: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        body {
+            font-family: 'Satoshi', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background:
+                radial-gradient(900px 520px at 88% -120px, rgba(38, 93, 245, 0.34), transparent 100%) no-repeat,
+                var(--page);
+            color: var(--text);
+            line-height: 1.5;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 24px 32px 48px;
+        }
+
+        /* Tones: one colour per kind of result, used by bars, badges and dots */
+        .tone-good { --tone: var(--good); }
+        .tone-warn { --tone: var(--warn); }
+        .tone-bad { --tone: var(--bad); }
+        .tone-busy { --tone: var(--blue-text); }
+        .tone-none { --tone: var(--none); }
+
+        .dot {
+            flex: none;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--tone);
+        }
+
+        .tone-busy .dot {
+            animation: pulse 1.6s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            50% { opacity: 0.35; }
+        }
+
+        /* Content slides up once, like the sign-in panel */
+        .enter {
+            animation: enter 0.8s var(--ease) backwards;
+            animation-delay: calc(var(--i, 0) * 0.06s);
+        }
+
+        @keyframes enter {
+            from { opacity: 0; transform: translateY(24px); }
+        }
+
+        /* Top bar */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 700;
+            font-size: 1.35rem;
+            letter-spacing: -0.02em;
+            white-space: nowrap;
+        }
+
+        /* Bot status */
+        .bot-schedule-panel {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 32px;
+            padding: 88px 0 64px;
+        }
+
+        .bot-schedule-panel > div:first-child {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .schedule-pill {
+            font-size: clamp(2.7rem, 7.2vw, 5.2rem);
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: -0.04em;
+            margin-bottom: 34px;
+        }
+
+        .schedule-pill.off,
+        .schedule-pill.pending {
+            color: #a9b2c6;
+        }
+
+        /* The line under "on" or "paused" draws itself from left to right */
+        .state-word {
+            position: relative;
+            display: inline-block;
+        }
+
+        .state-word::after {
+            content: "";
+            position: absolute;
+            left: 0.03em;
+            right: 0;
+            bottom: -0.2em;
+            height: 0.07em;
+            border-radius: 1em;
+            background: var(--line-colour);
+            transform-origin: left;
+            animation: draw-line 0.9s var(--ease) 0.35s backwards;
+        }
+
+        .schedule-pill.on { --line-colour: var(--good); }
+        .schedule-pill.off { --line-colour: var(--warn); }
+        .schedule-pill.on .state-word { color: #dcf5e9; }
+        .schedule-pill.off .state-word { color: #f3ebd0; }
+        .schedule-pill.pending { --line-colour: var(--blue-text); }
+
+        .schedule-pill.pending .state-word::after {
+            animation: draw-line-loop 1.5s ease-in-out infinite;
+        }
+
+        @keyframes draw-line {
+            from { transform: scaleX(0); }
+        }
+
+        @keyframes draw-line-loop {
+            0% { transform: scaleX(0); transform-origin: left; }
+            50% { transform: scaleX(1); transform-origin: left; }
+            50.01% { transform: scaleX(1); transform-origin: right; }
+            100% { transform: scaleX(0); transform-origin: right; }
+        }
+
+        .bot-schedule-meta {
+            color: var(--muted);
+        }
+
+        .nowrap {
+            white-space: nowrap;
+        }
+
+        .bot-schedule-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 14px;
+            min-height: 44px;
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 76px;
+            height: 42px;
+            flex-shrink: 0;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            inset: 0;
+            cursor: pointer;
+            border-radius: 42px;
+            background: #353c4c;
+            transition: background 0.3s ease;
+        }
+
+        .toggle-slider::before {
+            content: "";
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: #fff;
+            transition: transform 0.45s var(--ease);
+        }
+
+        .toggle-switch input:checked + .toggle-slider {
+            background: var(--blue);
+        }
+
+        .toggle-switch input:checked + .toggle-slider::before {
+            transform: translateX(34px);
+        }
+
+        .toggle-switch input:disabled + .toggle-slider {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        /* Numbers */
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr 2.2fr;
+            gap: 16px;
+            margin-bottom: 64px;
+        }
+
+        .surface {
+            background:
+                radial-gradient(240px circle at var(--x, 50%) var(--y, 50%), rgba(80, 125, 255, var(--lit, 0)), transparent 100%),
+                var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            transition: border-color 0.25s ease;
+        }
+
+        .surface.lit {
+            --lit: 0.13;
+            border-color: #38425c;
+        }
+
+        .stat-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 22px 24px;
+            min-width: 0;
+            container-type: inline-size;
+        }
+
+        .stat-label,
+        .stat-note {
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+
+        /* Longer words get smaller letters, so "Login refused" fits as well as "Updated" */
+        .stat-value {
+            --size: 3rem;
+            display: flex;
+            align-items: center;
+            height: var(--size);
+            white-space: nowrap;
+            font-size: 1.6rem;
+            font-size: min(var(--size), calc(100cqi / (var(--chars, 4) * 0.57)));
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: -0.035em;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .stat-label.picked {
+            color: var(--text);
+        }
+
+        /* Each button is full height, so short bars are as easy to tap as tall ones */
+        .run-strip {
+            --gap: 4px;
+            display: flex;
+            height: 58px;
+            margin: 0 calc(var(--gap) / -2);
+            touch-action: pan-y;
+        }
+
+        .run-strip:empty {
+            margin-inline: 0;
+            background: repeating-linear-gradient(90deg, #1e2330 0 calc(100% / 30 - 4px), transparent 0 calc(100% / 30));
+        }
+
+        .run-strip button {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+            border: 0;
+            background: none;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .run-strip button::before {
+            content: "";
+            position: absolute;
+            inset: auto calc(var(--gap) / 2) 0;
+            height: 100%;
+            border-radius: 3px;
+            background: var(--tone);
+            opacity: 0.85;
+            transform-origin: bottom;
+            animation: grow 0.7s var(--ease) backwards;
+            animation-delay: calc(0.2s + var(--i) * 0.015s);
+        }
+
+        .run-strip .tone-warn::before,
+        .run-strip .tone-none::before {
+            height: 62%;
+        }
+
+        .run-strip .tone-bad::before {
+            height: 34%;
+        }
+
+        .run-strip button:focus-visible {
+            outline: none; /* shown on the bar itself */
+        }
+
+        .run-strip .picked::before {
+            opacity: 1;
+            box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--tone);
+            z-index: 1;
+        }
+
+        @keyframes grow {
+            from { transform: scaleY(0); }
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 18px;
+            font-size: 0.92rem;
+            color: var(--muted);
+        }
+
+        .legend span {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .legend b {
+            color: var(--text);
+        }
+
+        /* Runs */
+        .controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 14px 20px;
+            margin-bottom: 20px;
+        }
+
+        .controls h2 {
+            font-size: 1.7rem;
+            letter-spacing: -0.03em;
+            line-height: 1.1;
+        }
+
+        .controls-right {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .filter-buttons {
+            display: flex;
+            padding: 4px;
+            border-radius: 12px;
+            background: var(--panel);
+            border: 1px solid var(--line);
+        }
+
+        .filter-btn,
+        .refresh-btn {
+            min-height: 36px;
+            padding: 0 16px;
+            border: 0;
+            border-radius: 9px;
+            background: none;
+            color: var(--muted);
+            font: 500 0.92rem 'Satoshi', sans-serif;
+            cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+
+        .filter-btn:hover {
+            color: var(--text);
+        }
+
+        .filter-btn.active {
+            background: #2a3144;
+            color: #fff;
+        }
+
+        .refresh-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 46px;
+            border-radius: 12px;
+            background: var(--blue);
+            color: #fff;
+            font-weight: 700;
+        }
+
+        .refresh-btn:hover {
+            background: #3a6dff;
+        }
+
+        .refresh-btn:disabled {
+            background: #2b3c72;
+            color: #c3cdea;
+            cursor: progress;
+        }
+
+        .refresh-btn:disabled svg {
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .last-updated {
+            width: 100%;
+            color: var(--muted);
+            font-size: 0.88rem;
+        }
+
+        #rateLimitInfo {
+            display: inline;
+        }
+
+        #rateLimitInfo::before {
+            content: "·";
+            margin: 0 8px;
+        }
+
+        #rateLimitInfo.low {
+            color: var(--warn);
+        }
+
+        .runs-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+            align-items: start;
+            gap: 16px;
+        }
+
+        .run-card-container {
+            perspective: 1200px;
+            scroll-margin-top: 20px;
+        }
+
+        /* Both sides are the same size, so flipping a card never moves the others */
+        .run-card {
+            position: relative;
+            height: 176px;
+            transform-style: preserve-3d;
+            transition: transform 0.7s var(--ease);
+            cursor: pointer;
+        }
+
+        .run-card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 18px 20px;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+
+        .card-back {
+            transform: rotateY(180deg);
+        }
+
+        /* An opened card stands out: blue edge, soft glow, slightly blue surface */
+        .card-back {
+            --panel: #171d30;
+            border-color: #3d5cb8;
+            box-shadow: 0 0 26px -6px rgba(56, 104, 255, 0.5);
+        }
+
+        .card-back.lit {
+            border-color: #5c80ea;
+        }
+
+        /* Keeps the hidden side out of the way of taps, Tab and screen readers */
+        .run-card:not(.flipped) .card-back,
+        .run-card.flipped .card-front {
+            visibility: hidden;
+            transition: visibility 0s 0.35s;
+        }
+
+        .run-card:not(.flipped):active .card-front {
+            transform: scale(0.985);
+        }
+
+        .run-header,
+        .run-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .run-when {
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .run-meta,
+        .run-kind {
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 0.88rem;
+            font-weight: 500;
+            color: var(--tone);
+            white-space: nowrap;
+        }
+
+        .status-badge.tone-none {
+            color: var(--muted);
+        }
+
+        .card-back p {
+            color: #c3c9d6;
+            font-size: 0.92rem;
+            line-height: 1.45;
+        }
+
+        .status-badge.big {
+            color: var(--text);
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .log-link {
+            display: flex;
+            align-items: center;
+            min-height: 44px;
+            margin: -12px 0;
+            color: var(--blue-text);
+            font-weight: 700;
+            font-size: 0.92rem;
+            text-decoration: none;
+        }
+
+        .log-link:hover {
+            text-decoration: underline;
+        }
+
+        /* Loading, empty and error messages */
+        .notice {
+            padding: 56px 28px;
+            text-align: center;
+            color: var(--muted);
+        }
+
+        .notice h3 {
+            margin-bottom: 8px;
+            color: var(--text);
+            font-size: 1.35rem;
+            letter-spacing: -0.02em;
+        }
+
+        .notice p {
+            max-width: 52ch;
+            margin: 0 auto;
+        }
+
+        .skeleton {
+            height: 176px;
+            background: linear-gradient(100deg, var(--panel) 40%, #1c212d 50%, var(--panel) 60%) 0 0 / 300% 100%;
+            animation: shimmer 1.6s linear infinite;
+        }
+
+        @keyframes shimmer {
+            from { background-position: 100% 0; }
+            to { background-position: -50% 0; }
+        }
+
+        .footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            margin-top: 72px;
+            padding: 26px 28px;
+            border: 1px solid var(--line);
+            border-radius: 20px;
+            background:
+                radial-gradient(520px 260px at 0% 130%, rgba(38, 93, 245, 0.34), transparent 100%),
+                var(--panel);
+        }
+
+        .footer-about {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .footer-about strong {
+            display: block;
+            font-size: 1.1rem;
+            letter-spacing: -0.02em;
+        }
+
+        .heart {
+            width: 1em;
+            height: 1em;
+            margin: 0 1px;
+            color: #ff5c73;
+            vertical-align: -0.13em;
+        }
+
+        /* Drawn, because Windows has no flag emoji */
+        .flag {
+            width: 1.35em;
+            height: 0.9em;
+            margin-left: 3px;
+            border-radius: 2px;
+            vertical-align: -0.08em;
+        }
+
+        #visitorCount {
+            min-height: 1.5em;
+            color: var(--muted);
+            font-size: 0.92rem;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        #visitorCount.loaded {
+            opacity: 1;
+        }
+
+        .footer-links {
+            display: flex;
+            gap: 10px;
+        }
+
+        .footer-links a {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 46px;
+            padding: 0 18px;
+            border: 1px solid #39435c;
+            border-radius: 12px;
+            color: var(--text);
+            font-weight: 700;
+            font-size: 0.95rem;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background 0.2s ease, border-color 0.2s ease;
+        }
+
+        .footer-links a:hover {
+            border-color: #5c80ea;
+            background: rgba(92, 128, 234, 0.14);
+        }
+
+        @media (min-width: 1021px) {
+            .toggle-switch {
+                width: 104px;
+                height: 58px;
+            }
+
+            .toggle-slider {
+                border-radius: 58px;
+            }
+
+            .toggle-slider::before {
+                top: 6px;
+                left: 6px;
+                width: 46px;
+                height: 46px;
+            }
+
+            .toggle-switch input:checked + .toggle-slider::before {
+                transform: translateX(46px);
+            }
+        }
+
+        /* Below this width the switch always goes under the headline */
+        @media (max-width: 1020px) {
+            .bot-schedule-panel {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+
+        @media (max-width: 1020px) {
+            .stats {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .stat-card.wide {
+                grid-column: 1 / -1;
+            }
+        }
+
+        /* Phones and tablets */
+        @media (max-width: 1024px) {
+            .footer-about img {
+                display: none;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 16px 18px 40px;
+            }
+
+            .bot-schedule-panel {
+                padding: 64px 0 44px;
+                gap: 26px;
+            }
+
+            /* Two lines are reserved, so the page does not jump when they load */
+            .bot-schedule-meta {
+                min-height: 3em;
+            }
+
+            .legend {
+                min-height: 50px;
+            }
+
+            .stats {
+                gap: 12px;
+                margin-bottom: 48px;
+            }
+
+            .stat-card {
+                padding: 18px;
+            }
+
+            .stat-value {
+                --size: 2.1rem;
+            }
+
+            .run-strip {
+                --gap: 3px;
+            }
+
+            .controls-right {
+                display: contents;
+            }
+
+            .filter-buttons {
+                order: 1;
+                width: 100%;
+            }
+
+            .filter-btn {
+                flex: 1;
+                min-height: 40px;
+                padding: 0 6px;
+            }
+
+            .last-updated {
+                order: 2;
+            }
+
+            /* Name and buttons sit in the middle of the box; the view count is a faint footnote at its edge */
+            .footer {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0;
+                margin-top: 48px;
+                position: relative;
+                padding: 34px 20px 37px;
+                text-align: center;
+                background:
+                    radial-gradient(360px 220px at 50% 125%, rgba(38, 93, 245, 0.42), transparent 100%),
+                    var(--panel);
+            }
+
+            .footer-about,
+            .footer-about > div {
+                display: contents;
+            }
+
+            .footer-about strong {
+                margin-bottom: 10px;
+                font-size: min(1.1rem, 4.3vw);
+            }
+
+            #visitorCount.loaded {
+                opacity: 0.75;
+            }
+
+            #visitorCount {
+                position: absolute;
+                inset: auto 0 5px;
+                font-size: 0.75rem;
+            }
+
+            .footer-links a {
+                flex: 1 1 0;
+                padding: 0 8px;
+            }
+
+            .brand {
+                font-size: 1.2rem;
+            }
+
+            .brand img {
+                width: 38px;
+                height: 38px;
+            }
+        }
+
+        @media (max-width: 360px) {
+            .brand {
+                font-size: 1rem;
+                gap: 9px;
+            }
+
+            .brand img {
+                width: 30px;
+                height: 30px;
+            }
+
+            .account-btn {
+                padding: 0 14px;
+            }
+
+            .footer-links a {
+                font-size: 0.88rem;
+            }
+
+            .footer-links svg {
+                display: none;
+            }
+        }
+
+        /* Locked switch and its hint */
+        .switch-lock {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .run-card:focus-visible .card-face,
+        .filter-btn:focus-visible,
+        .refresh-btn:focus-visible,
+        .log-link:focus-visible,
+        .footer-links a:focus-visible,
+        .toggle-switch input:focus-visible + .toggle-slider,
+        .info-btn:focus-visible,
+        .account-btn:focus-visible,
+        .drawer button:focus-visible {
+            outline: 2px solid #7ea2ff;
+            outline-offset: 3px;
+        }
+
+        .switch-lock.unlocked .toggle-slider {
+            animation: unlocked-glow 1.8s ease-in-out infinite;
+        }
+
+        @keyframes unlocked-glow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(38, 93, 245, 0.55); }
+            50% { box-shadow: 0 0 0 7px rgba(38, 93, 245, 0.12); }
+        }
+
+        .unlocked-note {
+            font-size: 0.85rem;
+            color: #93b1ff;
+        }
+
+        .info-btn {
+            position: relative;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 1px solid #5b6474;
+            background: transparent;
+            color: #b6bdc9;
+            font: italic 700 0.8rem/1 Georgia, serif;
+            cursor: pointer;
+            transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+        }
+
+        /* Bigger touch target than the visible circle */
+        .info-btn::after {
+            content: "";
+            position: absolute;
+            inset: -11px;
+        }
+
+        .info-btn:hover,
+        .info-btn[aria-expanded="true"] {
+            color: #fff;
+            border-color: #265DF5;
+            background: #265DF5;
+        }
+
+        .lock-hint {
+            position: absolute;
+            top: calc(100% + 14px);
+            right: -14px;
+            width: 230px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            background: #14161d;
+            border: 1px solid #343a4a;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+            font-size: 0.88rem;
+            color: #c9ced8;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-6px) scale(0.98);
+            transform-origin: top right;
+            transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+            z-index: 20;
+        }
+
+        .lock-hint::before {
+            content: "";
+            position: absolute;
+            top: -6px;
+            right: 19px;
+            width: 10px;
+            height: 10px;
+            background: inherit;
+            border: solid #343a4a;
+            border-width: 1px 0 0 1px;
+            transform: rotate(45deg);
+        }
+
+        .lock-hint.open {
+            opacity: 1;
+            visibility: visible;
+            transform: none;
+        }
+
+        .text-btn {
+            display: block;
+            margin-top: 8px;
+            padding: 0;
+            border: 0;
+            background: none;
+            color: #7ea2ff;
+            font: 700 0.88rem 'Satoshi', sans-serif;
+            cursor: pointer;
+        }
+
+        .text-btn:hover {
+            text-decoration: underline;
+        }
+
+        .account-btn {
+            min-height: 44px;
+            padding: 0 20px;
+            border-radius: 22px;
+            border: 1px solid #39435c;
+            background: rgba(20, 23, 31, 0.6);
+            color: var(--text);
+            font: 700 0.95rem 'Satoshi', sans-serif;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: border-color 0.2s ease, background 0.2s ease;
+        }
+
+        .account-btn:hover {
+            border-color: #265DF5;
+            background: #262b3a;
+        }
+
+        /* On phones the switch sits at the left, so the hint opens to the right */
+        @media (max-width: 1020px) {
+            .lock-hint {
+                right: auto;
+                left: 0;
+                transform-origin: top left;
+            }
+
+            .lock-hint::before {
+                right: auto;
+                left: 91px;
+            }
+        }
+
+        /* Sign-in sidebar: coloured layers slide in first, then the panel, then its contents */
+        html:has(.drawer[open]) {
+            overflow: hidden;
+        }
+
+        .drawer {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            max-width: none;
+            max-height: none;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: #e6e9f0;
+            overflow: clip; /* "hidden" lets focus scroll it sideways while the panel is off screen */
+        }
+
+        .drawer::backdrop {
+            background: transparent;
+        }
+
+        .drawer-shade {
+            position: absolute;
+            inset: 0;
+            background: rgba(8, 10, 16, 0.62);
+            opacity: 0;
+            transition: opacity 0.32s ease;
+        }
+
+        .drawer.open .drawer-shade {
+            opacity: 1;
+        }
+
+        .drawer-layer {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: min(430px, 100%);
+            height: 100%;
+            transform: translateX(101%);
+            transition: transform 0.32s cubic-bezier(0.55, 0.06, 0.68, 0.19);
+        }
+
+        .drawer.open .drawer-layer {
+            transform: none;
+            transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0s);
+        }
+
+        .drawer-panel {
+            display: flex;
+            flex-direction: column;
+            padding: 28px 36px 32px;
+            overflow: hidden auto;
+            background:
+                radial-gradient(260px circle at var(--x, 50%) var(--y, -20%), rgba(80, 125, 255, 0.14), transparent 100%),
+                radial-gradient(420px 300px at 100% 0%, rgba(38, 93, 245, 0.38), transparent 100%),
+                #12141b;
+        }
+
+        .drawer-close {
+            align-self: flex-end;
+            width: 44px;
+            height: 44px;
+            margin-right: -12px;
+            border: 0;
+            border-radius: 50%;
+            background: none;
+            color: #c9ced8;
+            cursor: pointer;
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s ease;
+        }
+
+        .drawer-close:hover {
+            transform: rotate(90deg);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .drawer-body {
+            margin: auto 0;
+            padding: 24px 0;
+        }
+
+        .rise {
+            opacity: 0;
+            transform: translateY(28px) rotate(1.5deg);
+            transform-origin: 0 100%;
+        }
+
+        .drawer.open .rise {
+            opacity: 1;
+            transform: none;
+            transition: opacity 0.6s ease, transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+            transition-delay: calc(0.24s + var(--i) * 0.06s);
+        }
+
+        .drawer h2 {
+            font-size: 2.6rem;
+            line-height: 1.05;
+            letter-spacing: -0.03em;
+            margin: 20px 0 12px;
+        }
+
+        .drawer-lead {
+            color: #aab1c0;
+            margin-bottom: 28px;
+        }
+
+        .field {
+            display: block;
+            margin-bottom: 18px;
+            font-size: 0.88rem;
+            color: #c9ced8;
+        }
+
+        .field-box {
+            position: relative;
+            display: block;
+            margin-top: 6px;
+        }
+
+        .field input {
+            width: 100%;
+            height: 50px;
+            padding: 0 16px;
+            border-radius: 12px;
+            border: 1px solid #343a4a;
+            background: rgba(10, 12, 18, 0.7);
+            color: #fff;
+            font: 500 1rem 'Satoshi', sans-serif;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .field input:focus {
+            outline: none;
+            border-color: #5480ff;
+            box-shadow: 0 0 0 4px rgba(38, 93, 245, 0.25);
+        }
+
+        .field input[name="password"] {
+            padding-right: 68px;
+        }
+
+        .show-btn {
+            position: absolute;
+            top: 3px;
+            right: 4px;
+            height: 44px;
+            padding: 0 12px;
+            border: 0;
+            border-radius: 9px;
+            background: none;
+            color: #93b1ff;
+            font: 500 0.85rem 'Satoshi', sans-serif;
+            cursor: pointer;
+        }
+
+        .drawer-error {
+            min-height: 1.5em;
+            margin-bottom: 10px;
+            font-size: 0.88rem;
+            color: #ff8f8f;
+        }
+
+        .drawer.shake .drawer-error {
+            animation: shake 0.35s ease;
+        }
+
+        @keyframes shake {
+            25% { transform: translateX(-6px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-3px); }
+        }
+
+        .sign-in-btn {
+            width: 100%;
+            height: 52px;
+            border: 0;
+            border-radius: 12px;
+            background: #265DF5;
+            color: #fff;
+            font: 700 1rem 'Satoshi', sans-serif;
+            cursor: pointer;
+            transition: background 0.2s ease, transform 0.1s ease;
+        }
+
+        .sign-in-btn:hover {
+            background: #3a6dff;
+        }
+
+        .sign-in-btn:active {
+            transform: scale(0.985);
+        }
+
+        .sign-in-btn:disabled {
+            background: #2b3c72;
+            color: #c3cdea;
+            cursor: progress;
+        }
+
+        .drawer-foot {
+            font-size: 0.85rem;
+            color: #8d95a6;
+        }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: 28px;
+            width: max-content;
+            max-width: calc(100vw - 32px);
+            padding: 12px 20px;
+            border-radius: 12px;
+            background: #14161d;
+            border: 1px solid #343a4a;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+            font-size: 0.92rem;
+            opacity: 0;
+            visibility: hidden;
+            transform: translate(-50%, 16px);
+            transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s;
+            z-index: 50;
+        }
+
+        .toast.open {
+            opacity: 1;
+            visibility: visible;
+            transform: translate(-50%, 0);
+        }
+
+        .toast.bad {
+            border-color: rgba(248, 113, 113, 0.6);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after,
+            .state-word::after,
+            .schedule-pill.pending .state-word::after,
+            .drawer *,
+            .drawer.open .rise,
+            .drawer.open .drawer-layer,
+            .switch-lock.unlocked .toggle-slider {
+                animation: none;
+                transition-duration: 0.01s;
+                transition-delay: 0s;
+            }
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="topbar">
+            <div class="brand"><img src="naukri.svg" alt="" width="42" height="42">Naukri Profile Bot</div>
+            <button type="button" class="account-btn" id="accountBtn">Sign in</button>
+        </header>
+
+        <main>
+            <!-- On/off switch: starts toggle-naukri-bot.yml on GitHub -->
+            <p class="sr-only" id="srOnlyLiveRegion" role="status" aria-live="polite" aria-atomic="true"></p>
+            <section class="bot-schedule-panel" id="botSchedulePanel">
+                <div>
+                    <h1 class="schedule-pill pending enter" id="schedulePill">Loading <span class="state-word">live status</span></h1>
+                    <p class="bot-schedule-meta enter" style="--i: 1" id="scheduleMeta">&nbsp;</p>
+                </div>
+                <div class="bot-schedule-actions enter" style="--i: 2">
+                    <div class="switch-lock" id="switchLock">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="scheduleToggle" disabled
+                                   aria-label="Naukri scheduled profile updates">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <button type="button" class="info-btn" id="lockInfoBtn" aria-label="Why is this switch locked?"
+                                aria-expanded="false" aria-controls="lockHint">i</button>
+                        <div class="lock-hint" id="lockHint">
+                            Please sign in to turn the bot on or off.
+                            <button type="button" class="text-btn" id="lockHintSignIn">Sign in</button>
+                        </div>
+                    </div>
+                    <span class="unlocked-note" id="unlockedNote" hidden>Unlocked for one change</span>
+                </div>
+            </section>
+
+            <section class="stats" id="stats" aria-label="Results">
+                <div class="stat-card surface enter" style="--i: 3">
+                    <div class="stat-label">Success rate</div>
+                    <div class="stat-value" id="successRate">–</div>
+                    <div class="stat-note" id="successNote">&nbsp;</div>
+                </div>
+                <div class="stat-card surface enter" style="--i: 4">
+                    <div class="stat-label">Last run</div>
+                    <div class="stat-value" id="lastRun">–</div>
+                    <div class="stat-note" id="lastRunNote">&nbsp;</div>
+                </div>
+                <div class="stat-card surface wide enter" style="--i: 5">
+                    <div class="stat-label" id="totalRuns">Recent runs, oldest to newest</div>
+                    <div class="run-strip" id="runStrip"></div>
+                    <div class="legend" id="statusBreakdown">&nbsp;</div>
+                </div>
+            </section>
+
+            <section aria-labelledby="runsTitle">
+                <div class="controls enter" style="--i: 6">
+                    <h2 id="runsTitle">Runs</h2>
+                    <div class="controls-right">
+                        <div class="filter-buttons">
+                            <button type="button" class="filter-btn active" data-filter="all" onclick="filterRuns('all')">All</button>
+                            <button type="button" class="filter-btn" data-filter="success" onclick="filterRuns('success')">Updated</button>
+                            <button type="button" class="filter-btn" data-filter="failure" onclick="filterRuns('failure')">Failed</button>
+                            <button type="button" class="filter-btn" data-filter="others" onclick="filterRuns('others')">Others</button>
+                        </div>
+                        <button type="button" class="refresh-btn" id="refreshBtn" onclick="loadRuns()">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.7M13.5 2.3v3.4h-3.4"/></svg>
+                            Refresh
+                        </button>
+                    </div>
+                    <div class="last-updated"><span>Last updated @ <span id="lastUpdated">–</span></span></div>
+                </div>
+                <div id="content"></div>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <div class="footer-about">
+                <img src="naukri.svg" alt="" width="44" height="44">
+                <div>
+                    <strong>Made with
+                        <svg class="heart" viewBox="0 0 24 24" role="img" aria-label="love"><path fill="currentColor" d="M12 21.2 10.3 19.7C4.9 14.8 1.5 11.7 1.5 7.9 1.5 4.8 3.9 2.5 6.9 2.5c2 0 3.9.9 5.1 2.5 1.2-1.6 3.1-2.5 5.1-2.5 3 0 5.4 2.3 5.4 5.4 0 3.8-3.4 6.9-8.8 11.8z"/></svg>
+                        by <span class="nowrap">Ashutosh Jaiswal
+                        <svg class="flag" viewBox="0 0 30 20" role="img" aria-label="India"><path fill="#ff9933" d="M0 0h30v7H0z"/><path fill="#fff" d="M0 6.67h30v6.66H0z"/><path fill="#138808" d="M0 13.33h30V20H0z"/><circle cx="15" cy="10" r="2.6" fill="none" stroke="#000080" stroke-width=".7"/><circle cx="15" cy="10" r=".7" fill="#000080"/></svg></span></strong>
+                    <span id="visitorCount"></span>
+                </div>
+            </div>
+            <nav class="footer-links" aria-label="Project">
+                <a id="setupLink" target="_blank" rel="noopener noreferrer">Set up your own</a>
+                <a id="repoLink" target="_blank" rel="noopener noreferrer">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="#fbbf24" aria-hidden="true"><path d="m12 1.8 3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.7l-6.3 3.5L7 14.1 1.8 9.2l7.1-.9z"/></svg>
+                    Star on GitHub
+                </a>
+            </nav>
+        </footer>
+    </div>
+
+    <dialog class="drawer" id="drawer" aria-labelledby="drawerTitle">
+        <div class="drawer-shade" id="drawerShade"></div>
+        <div class="drawer-layer" style="background: #7ea2ff"></div>
+        <div class="drawer-layer" style="background: #265DF5; --delay: 0.07s"></div>
+        <div class="drawer-layer drawer-panel" id="drawerPanel" style="--delay: 0.15s">
+            <button type="button" class="drawer-close" id="drawerClose" aria-label="Close">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>
+            </button>
+            <form class="drawer-body" id="signInForm">
+                <img class="rise" style="--i: 0" src="naukri.svg" alt="" width="44" height="44">
+                <h2 class="rise" style="--i: 1" id="drawerTitle">Sign in</h2>
+                <p class="drawer-lead rise" style="--i: 2">Unlock the switch that turns the bot on or off.</p>
+                <label class="field rise" style="--i: 3">Username
+                    <span class="field-box">
+                        <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+                    </span>
+                </label>
+                <label class="field rise" style="--i: 4">Password
+                    <span class="field-box">
+                        <input name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+                        <button type="button" class="show-btn" id="showPasswordBtn" aria-label="Show password" aria-pressed="false">Show</button>
+                    </span>
+                </label>
+                <p class="drawer-error" id="signInError" role="alert"></p>
+                <button class="sign-in-btn rise" style="--i: 5" id="signInBtn">Sign in</button>
+            </form>
+            <p class="drawer-foot rise" style="--i: 6">Each sign-in allows one change. After that, the switch locks again.</p>
+        </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <script src="ml-kem.js"></script>
+    <script src="login-crypto.js?v=2"></script>
+    <script>
+        // Refuse to run inside another site's frame, where a click could be tricked out of you
+        if (window.top !== window.self) {
+            document.documentElement.remove();
+            throw new Error('This page cannot be shown inside another page.');
+        }
+
+        // The page's own address (https://OWNER.github.io/REPO/) says which repository to show, so a copy
+        // of this project needs no edits. Anywhere else, such as a custom domain, these two are used.
+        let GITHUB_OWNER = 'itsashutosh07';
+        let GITHUB_REPO = 'profile-update-bots';
+        const pagesOwner = location.hostname.match(/^(.+)\.github\.io$/)?.[1];
+        if (pagesOwner) {
+            GITHUB_OWNER = pagesOwner;
+            GITHUB_REPO = location.pathname.match(/^\/([^/]+)\//)?.[1] || location.hostname;
+        }
+        const NAUKRI_MANUAL_WORKFLOW_FILE = 'update-profile.yml';
+        const NAUKRI_SCHEDULED_WORKFLOW_FILE = 'update-naukri-scheduled.yml';
+        const NAUKRI_BOT_CONFIG_PATH = 'config/naukri-bot.json';
+        const TOGGLE_WORKFLOW_FILE = 'toggle-naukri-bot.yml';
+        // Shown when GitHub answers HTTP 401. More detail in tools/create-login.js.
+        const TOKEN_EXPIRED = 'The GitHub token behind this sign-in has expired. To fix it: create a new token, '
+            + 'update the DASHBOARD_TOKEN secret, then run "Deploy Dashboard to GitHub Pages" again.';
+        const SIGNED_IN_MS = 10 * 60 * 1000;
+        const RUNS_PER_WORKFLOW = 20;
+        const SCHEDULE_TOGGLE_POLL_MS = 4000;
+        const OUTCOME_CACHE_KEY = 'naukri_run_outcomes_v1';
+        // Every way a run can end (see naukri/results.py). "marker" is the workflow step that ran.
+        const RESULTS = {
+            SUCCESS: {
+                marker: 'Mark profile updated', label: 'Updated', tone: 'good', title: 'Profile updated',
+                description: 'Your headline was saved on Naukri.com.',
+            },
+            RATE_LIMITED: {
+                marker: 'Mark as Rate Limited', label: 'Rate limited', tone: 'warn', title: 'Rate limited',
+                description: 'Naukri’s limit of about 4 logins a day was reached.',
+            },
+            CAPTCHA_BLOCKED: {
+                marker: 'Mark as CAPTCHA blocked', label: 'CAPTCHA', tone: 'warn', title: 'Blocked by a CAPTCHA',
+                description: 'Naukri asked for a CAPTCHA, so the bot stopped.',
+            },
+            LOGIN_REFUSED: {
+                marker: 'Mark as login refused', label: 'Login refused', tone: 'warn', title: 'Login refused',
+                description: 'Naukri refused a correct login, likely due to its limit.',
+            },
+            OTP_LATE: {
+                marker: 'Mark as OTP late', label: 'OTP late', tone: 'warn', title: 'OTP email came late',
+                description: 'Naukri’s OTP email didn’t arrive in time.',
+            },
+            FAILED: {
+                marker: null, label: 'Failed', tone: 'bad', title: 'Failed',
+                description: 'Something went wrong that the bot didn’t recognise.',
+            },
+        };
+        const NAUKRI_RUN_WORKFLOW_NAMES = new Set([
+            'Update Naukri Profile',
+            'Update Naukri Profile (Scheduled)',
+            'Update Naukri Profile (Manual)',
+        ]);
+
+        function naukriWorkflowRunsUrl(workflowFile) {
+            return `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/${workflowFile}/runs?per_page=${RUNS_PER_WORKFLOW}`;
+        }
+
+        // Cache for job details to avoid repeated API calls
+        const jobDetailsCache = new Map();
+        
+        // Rate limit tracking
+        let rateLimitMax = 60;
+        let rateLimitRemaining = 60;
+        let rateLimitReset = null;
+
+        // Store all runs for filtering
+        let allRuns = [];
+        let currentFilter = 'all';
+
+        let scheduleBusy = false;
+        let currentScheduleEnabled = null; // null until GitHub has told us
+        let githubToken = null; // only while signed in; never stored
+        let signOutTimer = null;
+
+        // Security: HTML escape function to prevent XSS
+        function escapeHtml(unsafe) {
+            if (typeof unsafe !== 'string') return unsafe;
+            return unsafe
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function githubApiFetch(url, options = {}) {
+            const headers = {
+                Accept: 'application/vnd.github+json',
+                'X-GitHub-Api-Version': '2022-11-28',
+                ...(options.headers || {}),
+            };
+            if (githubToken) {
+                headers.Authorization = `Bearer ${githubToken}`;
+            }
+            return fetch(url, { ...options, headers });
+        }
+
+        function decodeGitHubFileContent(apiResponse) {
+            if (apiResponse.encoding !== 'base64' || !apiResponse.content) {
+                throw new Error('Unexpected config file encoding from GitHub');
+            }
+            const normalized = apiResponse.content.replace(/\s/g, '');
+            const binary = atob(normalized);
+            const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+            return new TextDecoder().decode(bytes);
+        }
+
+        function parseBotConfigEnabled(config) {
+            if (config && typeof config.scheduled_updates_enabled === 'boolean') {
+                return config.scheduled_updates_enabled;
+            }
+            if (config && typeof config.enabled === 'boolean') {
+                return config.enabled;
+            }
+            return true;
+        }
+
+        function updateLock() {
+            const unlocked = Boolean(githubToken) && !scheduleBusy && currentScheduleEnabled !== null;
+            document.getElementById('scheduleToggle').disabled = !unlocked;
+            document.getElementById('switchLock').classList.toggle('unlocked', unlocked);
+            document.getElementById('unlockedNote').hidden = !unlocked;
+            document.getElementById('lockInfoBtn').hidden = Boolean(githubToken);
+            document.getElementById('accountBtn').textContent = githubToken ? 'Sign out' : 'Sign in';
+            if (githubToken) {
+                showLockHint(false);
+            }
+        }
+
+        function showLockHint(open) {
+            document.getElementById('lockHint').classList.toggle('open', open);
+            document.getElementById('lockInfoBtn').setAttribute('aria-expanded', String(open));
+        }
+
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast open${isError ? ' bad' : ''}`;
+            clearTimeout(showToast.timer);
+            showToast.timer = setTimeout(() => toast.classList.remove('open'), 6000);
+        }
+
+        // Leaves an unchanged headline alone, so its line is not drawn again
+        function setHeadline(start, word) {
+            const headline = document.getElementById('schedulePill');
+            if (headline.textContent !== `${start} ${word}`) {
+                headline.innerHTML = `${start} <span class="state-word">${word}</span>`;
+            }
+        }
+
+        function applyScheduleUi(enabled, config) {
+            currentScheduleEnabled = enabled;
+            const toggle = document.getElementById('scheduleToggle');
+            const pill = document.getElementById('schedulePill');
+            const meta = document.getElementById('scheduleMeta');
+
+            if (toggle) {
+                toggle.checked = enabled;
+            }
+
+            pill.className = `schedule-pill ${scheduleBusy ? 'pending' : (enabled ? 'on' : 'off')}`;
+            if (scheduleBusy) {
+                setHeadline('Turning', enabled ? 'on' : 'off');
+                meta.textContent = 'Waiting for GitHub to confirm. This takes about 20 seconds.';
+            } else {
+                setHeadline('The bot is', enabled ? 'on' : 'paused');
+                const plan = enabled
+                    ? 'It updates your profile up to 4 times a day.'
+                    : 'It won’t update your profile until you turn it on.';
+                const changed = config?.updated_at
+                    ? ` <span class="nowrap">Last changed ${formatWhen(config.updated_at)}.</span>`
+                    : '';
+                meta.innerHTML = plan + changed;
+            }
+
+            updateLock();
+
+            const region = document.getElementById('srOnlyLiveRegion');
+            if (region && !scheduleBusy) {
+                region.textContent = enabled
+                    ? 'Naukri scheduled updates are on'
+                    : 'Naukri scheduled updates are off';
+            }
+        }
+
+        // GitHub's workflow state decides whether cron runs; the config file is only an audit record
+        async function fetchScheduleEnabled() {
+            const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/${NAUKRI_SCHEDULED_WORKFLOW_FILE}?t=${Date.now()}`; // GitHub caches each address for a minute
+            const response = await githubApiFetch(url, { cache: 'no-store' });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            const workflow = await response.json();
+            return { enabled: workflow.state === 'active', updatedAt: workflow.updated_at };
+        }
+
+        async function loadBotScheduleConfig() {
+            const meta = document.getElementById('scheduleMeta');
+            try {
+                const schedule = await fetchScheduleEnabled();
+                const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${NAUKRI_BOT_CONFIG_PATH}?ref=main`;
+                const response = await githubApiFetch(url);
+                let config = null;
+                if (response.ok) {
+                    config = JSON.parse(decodeGitHubFileContent(await response.json()));
+                }
+                if (!config || parseBotConfigEnabled(config) !== schedule.enabled) {
+                    // Changed directly on GitHub, so the audit record does not describe the current state
+                    config = { updated_at: schedule.updatedAt, updated_by: 'GitHub Actions page' };
+                }
+                applyScheduleUi(schedule.enabled, config);
+            } catch (error) {
+                document.getElementById('schedulePill').className = 'schedule-pill off';
+                document.getElementById('schedulePill').textContent = 'Status unknown';
+                meta.textContent = 'GitHub did not answer. Its free lookups may be used up; signing in gets around that.';
+            }
+        }
+
+        async function dispatchScheduleToggle(targetEnabled) {
+            const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/${TOGGLE_WORKFLOW_FILE}/dispatches`;
+            const response = await githubApiFetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    ref: 'main',
+                    inputs: {
+                        scheduled_updates_enabled: targetEnabled ? 'true' : 'false',
+                    },
+                }),
+            });
+
+            if (response.status === 204) {
+                return;
+            }
+
+            if (response.status === 401) {
+                throw tokenExpiredError();
+            }
+            if (response.status === 403) {
+                throw new Error('GitHub refused the change. Check the permissions of the DASHBOARD_TOKEN secret.');
+            }
+
+            let detail = '';
+            try {
+                const body = await response.json();
+                detail = body.message ? `: ${body.message}` : '';
+            } catch {
+                /* ignore parse errors */
+            }
+            throw new Error(`Could not start toggle workflow (HTTP ${response.status})${detail}`);
+        }
+
+        async function waitForScheduleState(targetEnabled, attempts = 60) {
+            for (let i = 0; i < attempts; i += 1) {
+                await new Promise((resolve) => setTimeout(resolve, SCHEDULE_TOGGLE_POLL_MS));
+                try {
+                    const schedule = await fetchScheduleEnabled();
+                    if (schedule.enabled === targetEnabled) {
+                        return;
+                    }
+                } catch {
+                    /* retry */
+                }
+            }
+            throw new Error('GitHub did not confirm the change. Check the "Toggle Naukri Bot Schedule" run in Actions.');
+        }
+
+        async function onScheduleToggleChange(event) {
+            const targetEnabled = event.target.checked;
+            const previous = currentScheduleEnabled;
+            clearTimeout(signOutTimer);
+            scheduleBusy = true;
+            applyScheduleUi(targetEnabled, null);
+
+            try {
+                await dispatchScheduleToggle(targetEnabled);
+                await waitForScheduleState(targetEnabled);
+                scheduleBusy = false;
+                signOut();
+                applyScheduleUi(targetEnabled, { updated_at: new Date().toISOString(), updated_by: GITHUB_OWNER });
+                showToast(`The bot is ${targetEnabled ? 'on' : 'paused'}. The switch is locked again.`);
+            } catch (err) {
+                scheduleBusy = false;
+                applyScheduleUi(previous, {});
+                await loadBotScheduleConfig();
+                signOut();
+                showToast(err.message || 'Could not change the schedule.', true);
+            }
+        }
+
+        function tokenExpiredError() {
+            console.error(`[TOKEN EXPIRED] ${TOKEN_EXPIRED} New token: https://github.com/settings/personal-access-tokens/new (this repository only, Actions: Read and write).`);
+            return new Error(TOKEN_EXPIRED);
+        }
+
+        async function signIn(username, password) {
+            const response = await fetch('login.json', { cache: 'no-store' }).catch(() => {
+                throw new Error('No internet connection. Try again.');
+            });
+            if (response.status === 404) {
+                throw new Error('Sign-in is not set up yet.');
+            }
+            if (!response.ok) {
+                throw new Error('Could not load the login file. Try again.');
+            }
+            const login = await response.json().catch(() => {
+                throw new Error('Could not read the login file. Try again.');
+            });
+            if (login.problem) {
+                throw new Error(`Sign-in is off because ${login.problem}. Fix it on GitHub, then run "Deploy Dashboard to GitHub Pages" again.`);
+            }
+            let token;
+            try {
+                token = await unlockToken(login, username, password);
+            } catch (err) {
+                console.error('[SIGN-IN] Could not open the login file:', err);
+                throw new Error(`This browser could not open the login file (${err.message}).`);
+            }
+            if (token === null) {
+                throw new Error('Wrong username or password.');
+            }
+            githubToken = token;
+            try {
+                await fetchScheduleEnabled();
+            } catch (err) {
+                githubToken = null;
+                throw err.message === 'HTTP 401'
+                    ? tokenExpiredError()
+                    : new Error('Could not reach GitHub. Try again.');
+            }
+            signOutTimer = setTimeout(signOut, SIGNED_IN_MS);
+            await loadBotScheduleConfig();
+            if (!allRuns.length) {
+                loadRuns(); // the free lookups were used up; the token has its own
+            }
+        }
+
+        function signOut() {
+            githubToken = null;
+            clearTimeout(signOutTimer);
+            updateLock();
+        }
+
+        function openDrawer() {
+            const drawer = document.getElementById('drawer');
+            showLockHint(false);
+            document.getElementById('toast').classList.remove('open');
+            document.getElementById('signInError').textContent = '';
+            drawer.showModal();
+            void drawer.offsetWidth; // start the slide from off screen
+            drawer.classList.add('open');
+            document.getElementById('signInForm').elements.username.focus({ preventScroll: true });
+        }
+
+        function closeDrawer() {
+            const drawer = document.getElementById('drawer');
+            const form = document.getElementById('signInForm');
+            drawer.classList.remove('open');
+            setTimeout(() => {
+                drawer.close();
+                form.reset();
+                showPassword(false);
+            }, 330);
+        }
+
+        function showPassword(visible) {
+            const button = document.getElementById('showPasswordBtn');
+            document.getElementById('signInForm').elements.password.type = visible ? 'text' : 'password';
+            button.textContent = visible ? 'Hide' : 'Show';
+            button.setAttribute('aria-pressed', String(visible));
+        }
+
+        async function onSignInSubmit(event) {
+            event.preventDefault();
+            const drawer = document.getElementById('drawer');
+            const button = document.getElementById('signInBtn');
+            const error = document.getElementById('signInError');
+            const { username, password } = event.target.elements;
+            error.textContent = '';
+            drawer.classList.remove('shake');
+            button.disabled = true;
+            button.textContent = 'Signing in…';
+            try {
+                await signIn(username.value, password.value);
+                closeDrawer();
+                setTimeout(() => document.getElementById('scheduleToggle').focus(), 340);
+            } catch (err) {
+                error.textContent = err.message;
+                drawer.classList.add('shake');
+                password.select();
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Sign in';
+            }
+        }
+
+        function initScheduleControl() {
+            const byId = (id) => document.getElementById(id);
+            const lock = byId('switchLock');
+            const drawer = byId('drawer');
+            let hintTimer = null;
+
+            byId('scheduleToggle').addEventListener('change', onScheduleToggleChange);
+            byId('accountBtn').addEventListener('click', () => {
+                if (!githubToken) {
+                    openDrawer();
+                } else if (!scheduleBusy) {
+                    signOut();
+                }
+            });
+            byId('lockHintSignIn').addEventListener('click', openDrawer);
+            byId('drawerClose').addEventListener('click', closeDrawer);
+            byId('drawerShade').addEventListener('click', closeDrawer);
+            byId('showPasswordBtn').addEventListener('click', () => {
+                showPassword(byId('signInForm').elements.password.type === 'password');
+            });
+            byId('signInForm').addEventListener('submit', onSignInSubmit);
+            drawer.addEventListener('cancel', (e) => {
+                e.preventDefault();
+                closeDrawer();
+            });
+            byId('drawerPanel').addEventListener('pointermove', (e) => {
+                const box = e.currentTarget.getBoundingClientRect();
+                e.currentTarget.style.setProperty('--x', `${e.clientX - box.left}px`);
+                e.currentTarget.style.setProperty('--y', `${e.clientY - box.top}px`);
+            });
+
+            // Hint: hover with a mouse, tap on a phone, Tab + Enter on a keyboard
+            lock.addEventListener('pointerenter', (e) => {
+                clearTimeout(hintTimer);
+                if (e.pointerType === 'mouse' && !githubToken) {
+                    showLockHint(true);
+                }
+            });
+            lock.addEventListener('pointerleave', (e) => {
+                if (e.pointerType === 'mouse') {
+                    hintTimer = setTimeout(() => showLockHint(false), 250);
+                }
+            });
+            lock.addEventListener('click', (e) => {
+                if (!githubToken && !byId('lockHint').contains(e.target)) {
+                    showLockHint(true);
+                }
+            });
+            document.addEventListener('click', (e) => {
+                if (!lock.contains(e.target)) {
+                    showLockHint(false);
+                }
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    showLockHint(false);
+                }
+            });
+
+            updateLock();
+            loadBotScheduleConfig();
+        }
+
+        // Utility: Format relative time
+        function formatRelativeTime(dateString) {
+            const date = new Date(dateString);
+            const now = new Date();
+            const diffMs = now - date;
+            const diffSecs = Math.floor(diffMs / 1000);
+            const diffMins = Math.floor(diffSecs / 60);
+            const diffHours = Math.floor(diffMins / 60);
+            const diffDays = Math.floor(diffHours / 24);
+
+            if (diffDays > 0) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+            if (diffHours > 0) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+            if (diffMins > 0) return `${diffMins} minute${diffMins > 1 ? 's' : ''} ago`;
+            return 'Just now';
+        }
+
+        // For example "2:09 PM"
+        function formatTime(date) {
+            return new Date(date).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        }
+
+        // For example "30 Dec, 2:09 PM"
+        function formatWhen(date) {
+            const day = new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+            return `${day}, ${formatTime(date)}`;
+        }
+
+        // Utility: Format duration
+        function formatDuration(ms) {
+            if (!ms) return 'N/A';
+            const seconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(seconds / 60);
+            const remainingSeconds = seconds % 60;
+            
+            if (minutes >= 60) {
+                return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+            }
+            if (minutes > 0) {
+                return `${minutes}m ${remainingSeconds}s`;
+            }
+            return `${seconds}s`;
+        }
+
+        // Update rate limit from response headers
+        function updateRateLimit(response) {
+            if (response.headers) {
+                const remaining = response.headers.get('X-RateLimit-Remaining');
+                const reset = response.headers.get('X-RateLimit-Reset');
+                const limit = response.headers.get('X-RateLimit-Limit');
+
+                if (limit !== null) {
+                    rateLimitMax = parseInt(limit);
+                }
+                
+                if (remaining !== null) {
+                    rateLimitRemaining = parseInt(remaining);
+                }
+                if (reset !== null) {
+                    rateLimitReset = new Date(parseInt(reset) * 1000);
+                }
+                
+                updateRateLimitDisplay();
+            }
+        }
+
+        // Display rate limit info
+        function updateRateLimitDisplay() {
+            const lastUpdatedEl = document.getElementById('lastUpdated');
+            const parentEl = lastUpdatedEl.parentElement;
+            
+            document.getElementById('rateLimitInfo')?.remove();
+            const rateLimitEl = document.createElement('span');
+            rateLimitEl.id = 'rateLimitInfo';
+            rateLimitEl.className = rateLimitRemaining < 10 ? 'low' : '';
+            const resetTime = rateLimitRemaining < 10 && rateLimitReset ? `, resets in ${Math.max(1, Math.ceil((rateLimitReset - new Date()) / 60000))} min` : '';
+            rateLimitEl.textContent = `${rateLimitRemaining} of ${rateLimitMax} lookups left${resetTime}`;
+            parentEl.appendChild(rateLimitEl);
+        }
+
+        // Fetch job details for a run
+        async function fetchJobDetails(runId) {
+            if (jobDetailsCache.has(runId)) {
+                return jobDetailsCache.get(runId);
+            }
+
+            try {
+                const response = await githubApiFetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/runs/${runId}/jobs`);
+                updateRateLimit(response);
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    jobDetailsCache.set(runId, data.jobs);
+                    return data.jobs;
+                } else if (response.status === 403) {
+                    // Rate limit exceeded
+                    throw new Error('GitHub’s free lookups are used up for now. Sign in to load this run, or try again later.');
+                }
+            } catch (error) {
+                console.warn(`Failed to fetch job details for run ${runId}:`, error);
+                throw error;
+            }
+            return null;
+        }
+
+        // Reusable-workflow jobs are reported as "update / update"; older runs use plain "update"
+        function findUpdateJob(jobs) {
+            return jobs?.find((j) => j.name === 'update' || j.name.endsWith(' / update'));
+        }
+
+        function resolveBotStatusFromJobs(jobs) {
+            const job = findUpdateJob(jobs);
+            if (!job) return null;
+            const ran = (name) => job.steps?.some((s) => s.name === name && s.conclusion === 'success');
+            const marked = Object.keys(RESULTS).find((key) => RESULTS[key].marker && ran(RESULTS[key].marker));
+            if (marked) return marked;
+            return job.conclusion === 'failure' ? 'FAILED' : null;
+        }
+
+        // Label and colour of a run
+        function getRunDisplayBadge(run) {
+            const result = RESULTS[run.botStatus];
+            if (result) return { tone: result.tone, text: result.label };
+            if (run.status !== 'completed') return { tone: 'busy', text: run.status === 'in_progress' ? 'Running' : 'Waiting' };
+            if (run.conclusion === 'success') return { tone: 'none', text: 'Not checked' };
+            if (run.conclusion === 'failure') return { tone: 'bad', text: 'Failed' };
+            return { tone: 'none', text: run.conclusion === 'cancelled' ? 'Cancelled' : 'Skipped' };
+        }
+
+        // Scheduled runs are started by the scheduler workflow; older ones came straight from cron
+        function getTriggerText(run) {
+            const actor = run.triggering_actor?.login || 'github';
+            return run.event === 'schedule' || actor === 'github-actions[bot]' ? 'Scheduled' : 'Manually triggered';
+        }
+
+        function getRunDuration(run) {
+            return run.updated_at && run.created_at ? new Date(run.updated_at) - new Date(run.created_at) : null;
+        }
+
+        // Text for the back of a run card
+        function parseDetailedStatus(jobs) {
+            const botStatus = resolveBotStatusFromJobs(jobs);
+            const result = RESULTS[botStatus];
+            if (result) {
+                return {
+                    title: result.title,
+                    tone: result.tone,
+                    description: result.description,
+                    botStatus,
+                };
+            }
+            return {
+                title: 'No result recorded',
+                tone: 'none',
+                description: 'This run has no recorded result.',
+                botStatus: null,
+            };
+        }
+
+        // Outcomes of completed runs never change, so remember them between visits to save API calls
+        function outcomeCacheKey(run) {
+            return `${run.id}:${run.run_attempt || 1}`;
+        }
+
+        function readOutcomeCache() {
+            try {
+                return JSON.parse(localStorage.getItem(OUTCOME_CACHE_KEY)) || {};
+            } catch {
+                return {};
+            }
+        }
+
+        function writeOutcomeCache(runs) {
+            const outcomes = {};
+            runs.forEach((run) => {
+                if (run.status === 'completed' && run.botStatus) {
+                    outcomes[outcomeCacheKey(run)] = run.botStatus;
+                }
+            });
+            try {
+                localStorage.setItem(OUTCOME_CACHE_KEY, JSON.stringify(outcomes));
+            } catch {
+                /* storage unavailable: outcomes are fetched again next time */
+            }
+        }
+
+        // Newest first; stops at the fetch budget so the checked runs are always the most recent ones
+        async function enrichRunsWithBotStatus(runs, maxFetches = 15) {
+            const cached = readOutcomeCache();
+            const toFetch = [];
+            for (const run of runs) {
+                if (run.status !== 'completed') continue;
+                const known = cached[outcomeCacheKey(run)];
+                if (RESULTS[known]) {
+                    run.botStatus = known;
+                } else if (run.conclusion === 'failure') {
+                    run.botStatus = 'FAILED';
+                } else if (toFetch.length < maxFetches) {
+                    toFetch.push(run);
+                } else {
+                    break;
+                }
+            }
+            await Promise.all(
+                toFetch.map(async (run) => {
+                    try {
+                        const jobs = await fetchJobDetails(run.id);
+                        run.botStatus = resolveBotStatusFromJobs(jobs);
+                        run.botStatusDetails = parseDetailedStatus(jobs);
+                    } catch (e) {
+                        run.botStatus = null;
+                        console.warn('Could not enrich run', run.run_number, e);
+                    }
+                })
+            );
+            writeOutcomeCache(runs);
+        }
+
+        // How a run that changed nothing ended: when the profile was next updated
+        function describeOutcome(run, botStatus) {
+            if (!run || botStatus === 'SUCCESS' || run.status !== 'completed') return '';
+            const next = allRuns
+                .filter((r) => r.botStatus === 'SUCCESS' && new Date(r.created_at) > new Date(run.created_at))
+                .pop(); // allRuns is newest first
+            return next
+                ? ` The next update went through on ${formatWhen(next.created_at)}.`
+                : ' No update has gone through since.';
+        }
+
+        // Create run card element with flip functionality
+        function createRunCard(run, index) {
+            const badge = getRunDisplayBadge(run);
+            const cardId = `card-${run.id}`;
+            return `
+                <div class="run-card-container enter" style="--i: ${Math.min(index, 12)}">
+                    <div class="run-card" id="${cardId}" role="button" tabindex="0" aria-expanded="false"
+                         onclick="flipCard('${cardId}', ${run.id})"
+                         onkeydown="if (event.target === this && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); this.click(); }">
+                        <div class="card-face card-front surface">
+                            <div class="run-header">
+                                <span class="status-badge tone-${badge.tone}"><span class="dot"></span><span>${escapeHtml(badge.text)}</span></span>
+                                <span class="run-kind">#${run.run_number}</span>
+                            </div>
+                            <div>
+                                <div class="run-when">${formatWhen(run.created_at)}</div>
+                                <div class="run-kind">${escapeHtml(getTriggerText(run))}</div>
+                            </div>
+                            <div class="run-meta">
+                                <span>${formatRelativeTime(run.created_at)}</span>
+                                <span>${formatDuration(getRunDuration(run))}</span>
+                            </div>
+                        </div>
+                        <div class="card-face card-back surface" id="${cardId}-back">
+                            <p class="run-kind">Loading details…</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Flip card and load details
+        async function flipCard(cardId, runId) {
+            const card = document.getElementById(cardId);
+            const flipped = card.classList.toggle('flipped');
+            card.setAttribute('aria-expanded', String(flipped));
+            if (!flipped) {
+                return;
+            }
+
+            // Fetch and render back side
+            const backEl = document.getElementById(`${cardId}-back`);
+            
+            // Check if content is already loaded (from cache or previous flip)
+            const hasContent = backEl.querySelector('.log-link') !== null;
+            
+            if (hasContent) {
+                // Content already loaded, no need to fetch again
+                return;
+            }
+            
+            try {
+                const runs = JSON.parse(sessionStorage.getItem('cachedRuns') || '[]');
+                const run = runs.find(r => r.id === runId);
+                let details = run?.botStatusDetails;
+                let jobs = jobDetailsCache.get(runId) || null;
+                if (!details) {
+                    jobs = await fetchJobDetails(runId);
+                    details = parseDetailedStatus(jobs);
+                }
+                if (run) {
+                    if (details.botStatus) {
+                        run.botStatus = details.botStatus;
+                    }
+                    run.botStatusDetails = details;
+                    sessionStorage.setItem('cachedRuns', JSON.stringify(runs));
+                    const badge = getRunDisplayBadge(run);
+                    const badgeEl = card.querySelector('.status-badge');
+                    badgeEl.className = `status-badge tone-${badge.tone}`;
+                    badgeEl.lastElementChild.textContent = badge.text;
+                }
+
+                // Get the actual job URL (not just run URL)
+                const updateJob = findUpdateJob(jobs);
+                const jobUrl = updateJob?.html_url || run?.html_url || `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/actions/runs/${runId}`;
+
+                backEl.innerHTML = `
+                    <div class="run-header">
+                        <span class="status-badge big tone-${details.tone}"><span class="dot"></span>${escapeHtml(details.title)}</span>
+                        <span class="run-kind">#${run?.run_number || '?'}</span>
+                    </div>
+                    <p>${escapeHtml(details.description + describeOutcome(run, details.botStatus))}</p>
+                    <div class="run-meta">
+                        <a class="log-link" href="${escapeHtml(jobUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Open the log</a>
+                        <span>${run ? formatWhen(run.created_at) : ''}</span>
+                    </div>
+                `;
+            } catch (error) {
+                backEl.innerHTML = `
+                    <span class="status-badge big tone-bad"><span class="dot"></span>Could not load this run</span>
+                    <p>${escapeHtml(error.message)}</p>
+                    <span></span>
+                `;
+            }
+        }
+
+        // Header numbers. Every run lands in exactly one group.
+        function calculateStats(runs) {
+            const counts = Object.fromEntries(Object.keys(RESULTS).map((key) => [key, 0]));
+            let unchecked = 0;
+            let other = 0;
+            runs.forEach((run) => {
+                if (RESULTS[run.botStatus]) counts[run.botStatus] += 1;
+                else if (run.conclusion === 'failure') counts.FAILED += 1;
+                else if (run.conclusion === 'success') unchecked += 1;
+                else other += 1;
+            });
+
+            // Rate limited runs were held back on purpose; unchecked ones would drag the rate down
+            const checked = runs.filter((run) => RESULTS[run.botStatus] && run.botStatus !== 'RATE_LIMITED').length;
+            return {
+                total: runs.length,
+                counts,
+                unchecked,
+                other,
+                checked,
+                successRate: checked > 0 ? Math.round((counts.SUCCESS / checked) * 100) : null,
+            };
+        }
+
+        // Tells the style sheet how wide the text is; capitals take more room
+        function setLastRun(text) {
+            const el = document.getElementById('lastRun');
+            el.textContent = text;
+            el.style.setProperty('--chars', text.length + 0.35 * text.replace(/[^A-Z]/g, '').length);
+        }
+
+        // Update stats display
+        function updateStats(runs) {
+            const stats = calculateStats(runs);
+            const byId = (id) => document.getElementById(id);
+            stripTitle = `Last ${stats.total} runs, oldest to newest`;
+            pickBar(null);
+            byId('successRate').textContent = stats.successRate === null ? '–' : `${stats.successRate}%`;
+            byId('successNote').textContent = `${stats.counts.SUCCESS} of ${stats.checked} runs`;
+            byId('successNote').title = 'Rate limited runs are held back on purpose, so they are not counted';
+            setLastRun(getRunDisplayBadge(runs[0]).text);
+            byId('lastRunNote').textContent = formatWhen(runs[0].created_at);
+
+            byId('runStrip').innerHTML = runs.map((run, index) => {
+                const badge = getRunDisplayBadge(run);
+                const label = `${formatWhen(run.created_at)}: ${badge.text}`;
+                return `<button type="button" class="tone-${badge.tone}" style="--i: ${runs.length - index}" aria-label="${escapeHtml(label)}" onclick="openRun(${run.id})"></button>`;
+            }).reverse().join('');
+
+            const legend = (tone, label, count) => `<span class="tone-${tone}"><span class="dot"></span><b>${count}</b> ${label}</span>`;
+            let html = '';
+            Object.entries(RESULTS).forEach(([key, result]) => {
+                if (key === 'SUCCESS' || stats.counts[key]) html += legend(result.tone, result.label, stats.counts[key]);
+            });
+            if (stats.unchecked) html += legend('none', 'Not checked', stats.unchecked);
+            if (stats.other) html += legend('none', 'Cancelled or running', stats.other);
+            byId('statusBreakdown').innerHTML = html;
+        }
+
+        // The title above the bars shows the picked run instead, so the two never overlap
+        let stripTitle = '';
+        function pickBar(bar) {
+            const title = document.getElementById('totalRuns');
+            document.querySelectorAll('.run-strip .picked').forEach((el) => el.classList.remove('picked'));
+            bar?.classList.add('picked');
+            title.textContent = bar ? bar.getAttribute('aria-label') : stripTitle;
+            title.classList.toggle('picked', Boolean(bar));
+        }
+
+        // Mouse: hover. Phone: slide a finger along the bars to read them, tap to open. Keyboard: Tab.
+        function initRunStrip() {
+            const strip = document.getElementById('runStrip');
+            let timer = null;
+            const pickAt = (e) => {
+                clearTimeout(timer);
+                const bars = strip.children;
+                const box = strip.getBoundingClientRect();
+                const index = Math.floor(((e.clientX - box.left) / box.width) * bars.length);
+                pickBar(bars[Math.max(0, Math.min(bars.length - 1, index))] || null);
+            };
+            strip.addEventListener('pointerdown', pickAt);
+            strip.addEventListener('pointermove', pickAt);
+            strip.addEventListener('pointerleave', (e) => {
+                timer = setTimeout(() => pickBar(null), e.pointerType === 'mouse' ? 0 : 2500);
+            });
+            strip.addEventListener('focusin', (e) => {
+                if (e.target.matches(':focus-visible')) pickBar(e.target);
+            });
+            strip.addEventListener('focusout', () => pickBar(null));
+        }
+
+        // From a bar in the strip to its card
+        function openRun(runId) {
+            if (currentFilter !== 'all') {
+                filterRuns('all');
+            }
+            const card = document.getElementById(`card-${runId}`);
+            if (!card.classList.contains('flipped')) {
+                card.click();
+            }
+            card.focus({ preventScroll: true });
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        // Filter runs by status
+        function filterRuns(filterType) {
+            currentFilter = filterType;
+            
+            // Update active button
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.filter === filterType) {
+                    btn.classList.add('active');
+                }
+            });
+
+            // Filter runs based on type
+            const group = (run) => {
+                if (run.botStatus === 'SUCCESS') return 'success';
+                if (run.botStatus === 'FAILED') return 'failure';
+                return 'others'; // rate limited, OTP late, CAPTCHA, login refused, cancelled, not checked
+            };
+            const filteredRuns = filterType === 'all' ? allRuns : allRuns.filter((run) => group(run) === filterType);
+
+            // Re-render filtered runs
+            const contentDiv = document.getElementById('content');
+            if (filteredRuns.length === 0) {
+                contentDiv.innerHTML = `
+                    <div class="notice surface">
+                        <h3>No ${{ success: 'updated', failure: 'failed', others: 'other' }[filterType] || ''} runs</h3>
+                        <p>None of the last ${allRuns.length} runs match this filter.</p>
+                    </div>
+                `;
+            } else {
+                const runsHTML = filteredRuns.map((run, index) => createRunCard(run, index)).join('');
+                contentDiv.innerHTML = `<div class="runs-grid">${runsHTML}</div>`;
+            }
+        }
+
+        // Fetch and display runs
+        async function loadRuns() {
+            const contentDiv = document.getElementById('content');
+            const refreshBtn = document.getElementById('refreshBtn');
+            
+            // Disable refresh button
+            refreshBtn.disabled = true;
+            
+            // Keep what is on screen while refreshing
+            if (!allRuns.length) {
+                contentDiv.innerHTML = `<div class="runs-grid">${'<div class="skeleton surface"></div>'.repeat(6)}</div>`;
+            }
+
+            try {
+                const workflowFiles = [NAUKRI_MANUAL_WORKFLOW_FILE, NAUKRI_SCHEDULED_WORKFLOW_FILE];
+                const responses = await Promise.all(
+                    workflowFiles.map((file) => githubApiFetch(naukriWorkflowRunsUrl(file)))
+                );
+
+                responses.forEach((response) => updateRateLimit(response));
+
+                const rateLimited = responses.find((r) => r.status === 403);
+                if (rateLimited) {
+                    const resetTime = rateLimitReset
+                        ? `at ${formatTime(rateLimitReset)}`
+                        : 'within an hour';
+                    const error = new Error(`They come back ${resetTime}. The bot itself is not affected. You can also sign in to load the runs now.`);
+                    error.title = 'GitHub’s free lookups are used up';
+                    throw error;
+                }
+
+                const failed = responses.find((r) => !r.ok);
+                if (failed) {
+                    throw new Error(`GitHub answered with an error (${failed.status}). Try again in a minute.`);
+                }
+
+                const payloads = await Promise.all(responses.map((r) => r.json()));
+                let runs = payloads.flatMap((data) => data.workflow_runs || []);
+
+                runs = runs.filter((run) => NAUKRI_RUN_WORKFLOW_NAMES.has(run.name));
+
+                if (runs.length === 0) {
+                    contentDiv.innerHTML = `
+                        <div class="notice surface">
+                            <h3>No runs yet</h3>
+                            <p>They appear here after the bot runs for the first time.</p>
+                        </div>
+                    `;
+                } else {
+                    // Sort runs by creation date (most recent first), dedupe, keep last 30
+                    runs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                    const seenRunIds = new Set();
+                    runs = runs.filter((run) => {
+                        if (seenRunIds.has(run.id)) {
+                            return false;
+                        }
+                        seenRunIds.add(run.id);
+                        return true;
+                    }).slice(0, 30);
+
+                    allRuns = runs;
+
+                    await enrichRunsWithBotStatus(allRuns, githubToken ? 30 : 15);
+
+                    sessionStorage.setItem('cachedRuns', JSON.stringify(allRuns));
+
+                    updateStats(allRuns);
+
+                    // Reset filter to 'all' and update button states
+                    currentFilter = 'all';
+                    document.querySelectorAll('.filter-btn').forEach(btn => {
+                        btn.classList.remove('active');
+                        if (btn.dataset.filter === 'all') {
+                            btn.classList.add('active');
+                        }
+                    });
+
+                    // Create runs grid (synchronous now)
+                    const runsHTML = runs.map((run, index) => createRunCard(run, index)).join('');
+                    contentDiv.innerHTML = `<div class="runs-grid">${runsHTML}</div>`;
+
+                    // Update last updated time
+                    document.getElementById('lastUpdated').textContent = formatTime(new Date());
+                    
+                    // Update rate limit display
+                    updateRateLimitDisplay();
+                    
+                }
+            } catch (error) {
+                console.error('Error loading runs:', error);
+                
+                const title = error.title || 'Could not load the runs';
+                if (allRuns.length) {
+                    showToast(`${title}. ${error.message}`, true);
+                } else {
+                    contentDiv.innerHTML = `
+                        <div class="notice surface">
+                            <h3>${escapeHtml(title)}</h3>
+                            <p>${escapeHtml(error.message)}</p>
+                        </div>
+                    `;
+                }
+
+                // Update rate limit display even on error
+                if (rateLimitRemaining !== null) {
+                    updateRateLimitDisplay();
+                }
+            } finally {
+                // Re-enable refresh button
+                refreshBtn.disabled = false;
+            }
+        }
+
+        // Soft light that follows the mouse over a card
+        document.addEventListener('pointermove', (e) => {
+            const surface = e.target.closest?.('.surface');
+            document.querySelectorAll('.surface.lit').forEach((el) => {
+                if (el !== surface) el.classList.remove('lit');
+            });
+            if (surface && e.pointerType === 'mouse') {
+                const box = surface.getBoundingClientRect();
+                surface.classList.add('lit');
+                surface.style.setProperty('--x', `${e.clientX - box.left}px`);
+                surface.style.setProperty('--y', `${e.clientY - box.top}px`);
+            }
+        });
+
+        // Load runs on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            const repoUrl = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`;
+            document.getElementById('repoLink').href = repoUrl;
+            document.getElementById('setupLink').href = `${repoUrl}/blob/main/docs/SETUP.md`;
+            initScheduleControl();
+            initRunStrip();
+            loadRuns();
+        });
+    </script>
+    
+    <!-- Visitor Counter using Abacus (public, no account or key) -->
+    <script>
+        async function updateVisitorCount() {
+            const countElement = document.getElementById('visitorCount');
+
+            try {
+                // Each call adds one; the counter is created on the first call
+                const counter = `${GITHUB_OWNER}.${GITHUB_REPO}`.slice(0, 64);
+                const response = await fetch(`https://abacus.jasoncameron.dev/hit/${counter}/page-views`);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const result = await response.json();
+                countElement.textContent = `${result.value.toLocaleString('en-US')} page ${result.value === 1 ? 'view' : 'views'}`;
+                countElement.classList.add('loaded');
+            } catch (error) {
+                console.error('Failed to load visitor count:', error);
+            }
+        }
+
+        // Call on page load
+        document.addEventListener('DOMContentLoaded', updateVisitorCount);
+    </script>
+</body>
+</html>
+

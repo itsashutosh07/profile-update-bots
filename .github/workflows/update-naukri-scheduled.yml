@@ -1,0 +1,18 @@
+name: Update Naukri Profile (Scheduled)
+
+# Started by naukri-scheduler.yml at 5:00, 8:30, 11:00, 14:00 and 17:00 IST.
+# Paused from the dashboard via the workflow disable API; the scheduler then starts nothing.
+# Naukri blocks roughly the 5th login within 24 hours, so naukri/login_limit.py allows 4.
+# That leaves one spare run a day, which fills in when another run fails.
+on:
+  workflow_dispatch:
+
+# "actions: read" lets naukri/login_limit.py count recent logins
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  update:
+    uses: ./.github/workflows/naukri-profile-update-reusable.yml
+    secrets: inherit
