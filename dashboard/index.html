@@ -2271,13 +2271,14 @@
         }
 
         // The title above the bars shows the picked run instead, so the two never overlap
-        let stripTitle = '';
+        let stripTitle = 'Recent runs, oldest to newest';
         function pickBar(bar) {
             const title = document.getElementById('totalRuns');
             document.querySelectorAll('.run-strip .picked').forEach((el) => el.classList.remove('picked'));
             bar?.classList.add('picked');
-            title.textContent = bar ? bar.getAttribute('aria-label') : stripTitle;
-            title.classList.toggle('picked', Boolean(bar));
+            const label = bar?.getAttribute('aria-label'); // the grey placeholder bars have none
+            title.textContent = label || stripTitle;
+            title.classList.toggle('picked', Boolean(label));
         }
 
         // Mouse: hover. Phone: slide a finger along the bars to read them, tap to open. Keyboard: Tab.
@@ -2390,6 +2391,7 @@
                 let runs = payloads.flatMap((data) => data.workflow_runs || []);
 
                 runs = runs.filter((run) => NAUKRI_RUN_WORKFLOW_NAMES.has(run.name));
+                document.getElementById('lastUpdated').textContent = formatTime(new Date());
 
                 if (runs.length === 0) {
                     contentDiv.innerHTML = `
@@ -2431,9 +2433,6 @@
                     const runsHTML = runs.map((run, index) => createRunCard(run, index)).join('');
                     contentDiv.innerHTML = `<div class="runs-grid">${runsHTML}</div>`;
 
-                    // Update last updated time
-                    document.getElementById('lastUpdated').textContent = formatTime(new Date());
-                    
                     // Update rate limit display
                     updateRateLimitDisplay();
                     
