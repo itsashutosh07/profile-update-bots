@@ -17,7 +17,7 @@ import login_limit
 import scheduler
 
 IST = login_limit.IST
-SCHEDULED = ".github/workflows/update-naukri-scheduled.yml"
+SCHEDULED = "update-naukri-scheduled.yml"
 
 
 def at(text):
@@ -53,6 +53,11 @@ class FakeWorld:
             time, marker = self.runs[int(path.split("/")[2])]
             stamp = time.astimezone(login_limit.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             return {"jobs": [{"steps": [{"name": marker, "conclusion": "success", "completed_at": stamp}]}]}
+        if path.startswith("actions/runs?"):
+            # The list shared by all workflows: the scheduler's own checks fill all 100 places
+            return {"workflow_runs": [{"id": 0, "conclusion": "success", "path": "naukri-scheduler.yml"}] * 100}
+        if "/runs" in path and SCHEDULED not in path:
+            return {"workflow_runs": []}  # only scheduled updates ran
         if "/runs" in path:
             found = [
                 {
@@ -60,7 +65,6 @@ class FakeWorld:
                     "created_at": time.astimezone(login_limit.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                     "status": "in_progress" if marker is None else "completed",
                     "conclusion": None if marker is None else "success",
-                    "path": SCHEDULED,
                 }
                 for i, (time, marker) in enumerate(self.runs)
             ]
@@ -133,6 +137,10 @@ class LoginLimit(unittest.TestCase):
 
     def test_skips_when_the_wait_is_long(self):
         self.check("05 Jan 17:00", ["05 Jan 05:00", "05 Jan 08:30", "05 Jan 11:00", "05 Jan 14:00"], False)
+
+    def test_scheduler_checks_cannot_hide_logins(self):
+        FakeWorld("05 Jan 17:00", [(t, OK) for t in ("05 Jan 05:00", "05 Jan 08:30", "05 Jan 11:00", "05 Jan 14:00")])
+        self.assertEqual(len(login_limit.recent_logins(login_limit.datetime.now(login_limit.timezone.utc))), 4)
 
     def test_runs_when_github_cannot_be_read(self):
         world = FakeWorld("05 Jan 17:00")

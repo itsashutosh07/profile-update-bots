@@ -1,10 +1,9 @@
 """
 Hold back a run when another login would exceed Naukri's limit.
 
-Across 110 runs (Nov-Dec 2026), no login was blocked with up to 3 successful logins
-in the previous 24 hours; with 4 or more, Naukri usually answered with "Oops!
-something went wrong" or a CAPTCHA. So allow at most 4 per rolling 24 hours: wait
-if a login frees up within the hour, otherwise skip the run.
+Naukri usually answers a 5th login within 24 hours with "Oops! something went wrong"
+or a CAPTCHA (measurements: docs/HOW_IT_WORKS.md). So allow at most 4 per rolling
+24 hours: wait if a login frees up within the hour, otherwise skip the run.
 
 Runs before the bot in GitHub Actions, standard library only. If the GitHub API
 cannot be read, the run is allowed.
@@ -21,8 +20,8 @@ WINDOW = timedelta(hours=24)
 MAX_WAIT = timedelta(hours=1)
 IST = timezone(timedelta(hours=5, minutes=30))
 WORKFLOWS = (
-    ".github/workflows/update-naukri-scheduled.yml",
-    ".github/workflows/update-profile.yml",
+    "update-naukri-scheduled.yml",
+    "update-profile.yml",
 )
 
 
@@ -42,10 +41,12 @@ def recent_logins(now):
     """Times of successful profile updates in the window, oldest first."""
     # One extra hour covers runs that were created before the window but logged in inside it
     since = (now - WINDOW - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    runs = api_get(f"actions/runs?per_page=100&created={urllib.parse.quote('>=' + since)}")["workflow_runs"]
+    # Ask per workflow: the scheduler's own checks could fill a shared list of 100
+    query = f"runs?per_page=100&created={urllib.parse.quote('>=' + since)}"
+    runs = [run for name in WORKFLOWS for run in api_get(f"actions/workflows/{name}/{query}")["workflow_runs"]]
     times = []
     for run in runs:
-        if run["conclusion"] != "success" or run["path"].split("@")[0] not in WORKFLOWS:
+        if run["conclusion"] != "success":
             continue
         for job in api_get(f"actions/runs/{run['id']}/jobs")["jobs"]:
             for step in job["steps"]:

@@ -68,7 +68,7 @@ GitHub drops most of these checks too. From 26 to 29 December 2026 it started 3 
 
 ## The login limit
 
-In 112 runs from November and December 2026, no login was refused with up to 3 logins in the previous 24 hours. With 4 or more, 27 of 34 were. So `login_limit.py` allows 4 in any 24 hours. If a login frees up within the hour the run waits for it, otherwise it ends as **Rate limited**. This is a measurement, not a published rule, and Naukri can change it.
+In 112 runs from November and December 2026, no login was refused with up to 3 logins in the previous 24 hours. With 4 or more, 27 of 34 were. So `login_limit.py` allows 4 in any 24 hours. It counts only the runs of the two update workflows, and its `[LIMIT]` log lines show the time of every login it counted. If a login frees up within the hour the run waits for it, otherwise it ends as **Rate limited**. This is a measurement, not a published rule, and Naukri can change it.
 
 ## The dashboard sign-in
 
