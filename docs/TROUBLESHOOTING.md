@@ -23,9 +23,23 @@ To see why a run ended the way it did, open it in **Actions**, click **update / 
 | What you see | Why | Fix |
 |---|---|---|
 | No automatic runs at all | The schedule is off in new copies | [Step 7](SETUP.md#7-turn-on-the-schedule) |
-| Runs come hours late, or only 2 or 3 a day | GitHub delays and drops scheduled jobs | Nothing in this project can change that. See [How it works](HOW_IT_WORKS.md#the-schedule) |
+| Runs come hours late, or only 2 or 3 a day | GitHub delays and drops scheduled jobs | Add the [outside timer](SETUP.md#9-make-it-run-on-time). If you have it, see the next section |
 | `Scheduled updates are paused` in the scheduler's log | The bot is paused | Resume it from the dashboard, or run **Toggle Naukri Bot Schedule** with the box ticked |
 | It stopped after about two months | GitHub switches off schedules after 60 quiet days | Enable **Naukri Scheduler** and **Keep Schedule Alive** again |
+
+## The outside timer
+
+Open the job's history on cron-job.org, or the newest **Naukri Scheduler** run in **Actions**, and look for the `[TIMER]` line.
+
+| What you see | Why | Fix |
+|---|---|---|
+| `Token expires on ..., N day(s) left` | The token ends soon | [Replace it](SETUP.md#replace-an-expired-token) |
+| `Token expired on ...`, or the cron service shows `401` | The token expired or was deleted | [Replace it](SETUP.md#replace-an-expired-token) |
+| `The outside timer has been silent since ...` | The cron job is off or failing | Check the job's history and that it is enabled |
+| `its token_expires date (...) has passed` or `not a date` | The date in the request body is wrong. The token itself works | Correct `token_expires` in the cron job |
+| The cron service shows `403` | The token may not start workflows | Edit the token: your repository selected, **Actions** on **Read and write** |
+| The cron service shows `404` | The address is wrong | Check your GitHub name and the repository name in the URL |
+| The cron service shows `422` | The request body is wrong, or **Naukri Scheduler** is disabled | Compare the body with [step 9](SETUP.md#create-the-cron-job), and enable the workflow |
 
 ## The dashboard
 
@@ -38,7 +52,7 @@ To see why a run ended the way it did, open it in **Actions**, click **update / 
 | `Sign-in is off because ...` | A `DASHBOARD_` secret is missing or too short | Fix what it names, then run the deploy again |
 | `Wrong username or password` after changing a secret | The page still has the old login | Run **Deploy Dashboard to GitHub Pages** again |
 | `GitHub refused the change` | The token cannot start workflows | Edit the token: your repository selected, **Actions** on **Read and write** |
-| `The GitHub token behind this sign-in has expired` | The token's end date passed | Create a new token, update `DASHBOARD_TOKEN`, and run the deploy again |
+| `The GitHub token behind this sign-in has expired` | The token's end date passed | [Replace it](SETUP.md#replace-an-expired-token) |
 | Changes don't show up | Browsers keep the page for up to 10 minutes | Wait, then refresh |
 
 ## Gmail setup

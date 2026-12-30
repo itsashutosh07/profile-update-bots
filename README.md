@@ -30,7 +30,7 @@ No server, credit card or coding is needed.
 
 ## What to expect
 
-- **2 to 4 updates a day.** The bot aims for 5:00 AM, 8:30 AM, 11:00 AM, 2:00 PM and 5:00 PM IST, but GitHub often starts scheduled jobs hours late. In the last week of December 2026 that meant 2 or 3 updates a day.
+- **2 to 4 updates a day.** The bot aims for 5:00 AM, 8:30 AM, 11:00 AM, 2:00 PM and 5:00 PM IST, but GitHub often starts scheduled jobs hours late. In the last week of December 2026 that meant 2 or 3 updates a day. The free [outside timer](docs/SETUP.md#9-make-it-run-on-time) is there to fix this.
 - **Never more than 4 logins in 24 hours.** Naukri starts refusing logins around the 5th, so the bot holds itself back.
 - **Some runs won't update your profile,** for example when Naukri shows a CAPTCHA. The bot tries again at the next time by itself.
 
@@ -47,7 +47,7 @@ No server, credit card or coding is needed.
 
 | Guide | What it covers |
 |---|---|
-| [Setup](docs/SETUP.md) | From nothing to a running bot, step by step |
+| [Setup](docs/SETUP.md) | From nothing to a running bot, step by step, and how to replace an expired token |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Error messages and their fixes |
 | [How it works](docs/HOW_IT_WORKS.md) | Files, workflows, schedule, tests, and how to change things |
 | [Security and privacy](SECURITY.md) | What is secret, what is public, and what to do if something leaks |

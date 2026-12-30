@@ -1,10 +1,9 @@
 """
 Start the scheduled Naukri update at the target times.
 
-GitHub starts cron runs 1-10 hours late, and the delay changes from month to month,
-so fixed cron times drift. Instead a check runs every 30 minutes: it waits when a
-target is close, catches up when one was missed, retries once when the OTP email was
-late, and otherwise does nothing.
+A check is asked for every 30 minutes, by an outside timer and by GitHub's own schedule,
+which delays or drops most of its runs. Each check waits when a target is close, catches
+up when one was missed, retries once when the OTP email was late, and otherwise does nothing.
 """
 import json
 import os
@@ -12,6 +11,7 @@ import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
+import outside_timer
 from login_limit import IST, api_get
 
 TARGETS_IST = ("05:00", "08:30", "11:00", "14:00", "17:00")
@@ -78,6 +78,7 @@ def main():
     now = datetime.now(timezone.utc)
     previous, following = nearest_targets(now)
     print(f"[SCHEDULE] Now {now.astimezone(IST):%d %b %H:%M} IST, next target {following:%d %b %H:%M}")
+    outside_timer.report(now)
     if not is_active():
         print("[SCHEDULE] Scheduled updates are paused")
         return

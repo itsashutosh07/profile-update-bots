@@ -1,12 +1,12 @@
 # Setup
 
-Do the steps in order. Steps 1 to 7 get the bot running. Step 8 adds the dashboard.
+Do the steps in order. Steps 1 to 7 get the bot running. Step 8 adds the dashboard, and step 9 makes the bot run on time.
 
 **You need:** a GitHub account, a Naukri account that logs in with an email and password, the Gmail account that receives Naukri's OTP emails, and a computer with Python 3.9 or newer.
 
-**Contents:** [1. Copy the project](#1-copy-the-project) · [2. Create a Google key](#2-create-a-google-key) · [3. Create the Gmail token](#3-create-the-gmail-token) · [4. Save your secrets](#4-save-your-secrets) · [5. Check the setup](#5-check-the-setup) · [6. Do the first run](#6-do-the-first-run) · [7. Turn on the schedule](#7-turn-on-the-schedule) · [8. Set up the dashboard](#8-set-up-the-dashboard) · [Later](#later)
+**Contents:** [1. Copy the project](#1-copy-the-project) · [2. Create a Google key](#2-create-a-google-key) · [3. Create the Gmail token](#3-create-the-gmail-token) · [4. Save your secrets](#4-save-your-secrets) · [5. Check the setup](#5-check-the-setup) · [6. Do the first run](#6-do-the-first-run) · [7. Turn on the schedule](#7-turn-on-the-schedule) · [8. Set up the dashboard](#8-set-up-the-dashboard) · [9. Make it run on time](#9-make-it-run-on-time) · [Replace an expired token](#replace-an-expired-token) · [Later](#later)
 
-> **Read this first.** Your copy will be public, which the free dashboard needs. Your passwords stay secret, but anyone signed in to GitHub can read the run logs and download the screenshots each run takes, which show parts of your Naukri profile. To turn the screenshots off, do the optional part of [step 4](#4-save-your-secrets). More in [SECURITY.md](../SECURITY.md).
+> **Read this first.** Your copy will be public, which the free dashboard needs. Your passwords stay secret, but anyone signed in to GitHub can read the run logs. More in [SECURITY.md](../SECURITY.md).
 
 ---
 
@@ -122,7 +122,7 @@ GitHub switches off scheduled jobs in every new copy. Turn on both:
 1. In **Actions**, click **Naukri Scheduler**, then **Enable workflow**.
 2. Click **Keep Schedule Alive**, then **Enable workflow**. It stops GitHub from switching the schedule off after 60 quiet days.
 
-**The bot now runs by itself.** The first automatic run can take several hours to appear, because GitHub starts scheduled jobs late.
+**The bot now runs by itself.** The first automatic run can take several hours to appear, because GitHub starts scheduled jobs late. [Step 9](#9-make-it-run-on-time) is there to fix that.
 
 ## 8. Set up the dashboard
 
@@ -157,7 +157,58 @@ Open your dashboard and click **Sign in**. Each sign-in allows one change, then 
 
 > **Use a strong password.** The token is published in encrypted form, so anyone can download that file and try passwords on it. Let your password manager make one up.
 
+## 9. Make it run on time
+
+GitHub delays or drops most scheduled jobs. A free cron service can start the bot's scheduler instead. This guide uses [cron-job.org](https://cron-job.org), but any service that can send a POST request with headers works.
+
+### Create a token for it
+
+Follow points 1 to 4 of [Turn on its switch](#turn-on-its-switch-optional) to create a **second** token. Don't reuse the dashboard's, so that you can cancel one without breaking the other. Write down the day it expires.
+
+### Create the cron job
+
+1. Sign in to [cron-job.org](https://console.cron-job.org) and click **Create cronjob**.
+2. Enter any title, and this **URL** with your GitHub name in it:
+
+   ```
+   https://api.github.com/repos/YOUR-NAME/profile-update-bots/actions/workflows/naukri-scheduler.yml/dispatches
+   ```
+
+3. Under **Execution schedule**, choose **Every 30 minutes**.
+4. In the **Notifications** tab, turn on **execution of the cronjob fails**. You then get an email when the token stops working.
+5. In the **Advanced** tab, add three headers. Keep the space after `Bearer`.
+
+   | Key | Value |
+   |---|---|
+   | `Authorization` | `Bearer YOUR-TOKEN` |
+   | `Accept` | `application/vnd.github+json` |
+   | `Content-Type` | `application/json` |
+
+6. Set **Request method** to **POST**, and enter this **Request body** with the day your token expires, as year-month-day:
+
+   ```json
+   {"ref": "main", "inputs": {"token_expires": "2027-03-31"}}
+   ```
+
+7. Click **Test run**. It should answer `204 No Content`. Then click **Create**.
+
+In **Actions → Naukri Scheduler**, a run called **Outside timer, token expires ...** should appear within a minute. Its log says how many days the token has left, and shows a warning during the last 14.
+
+> **Never share the "Raw request" tab** of a test run. It contains your token.
+
 ---
+
+## Replace an expired token
+
+There are two tokens, and each works without the other. Their names and end dates are on [GitHub's token page](https://github.com/settings/personal-access-tokens).
+
+1. Click the token, then **Regenerate token**. Choose a new end date and copy the new token. The old one stops working straight away.
+2. Put the new one where the old one was:
+
+| Token | Where it goes |
+|---|---|
+| Outside timer | On cron-job.org, edit the job. In **Advanced**, replace the token after `Bearer ` in the `Authorization` header, **and** the `token_expires` date in the request body. In **Common**, check that **Enable job** is on, because the service turns a job off after too many failures. Then do a **Test run** and save |
+| Dashboard | Update the `DASHBOARD_TOKEN` secret, then run **Deploy Dashboard to GitHub Pages** again |
 
 ## Later
 
@@ -167,10 +218,10 @@ Open your dashboard and click **Sign in**. Each sign-in allows one change, then 
 | You changed your Naukri password | Update the `NAUKRI_PASSWORD` secret |
 | You changed your Google password | Google cancels the token. Repeat step 3 and update `GMAIL_REFRESH_TOKEN` |
 | You paused the bot for 6 months or more | Google cancels unused tokens. Do the same as above |
-| The dashboard token expired | Create a new one, update `DASHBOARD_TOKEN`, and run the deploy again. The bot itself keeps working |
+| A GitHub token expired, or is about to | [Replace it](#replace-an-expired-token). Meanwhile the bot keeps running, but late if it was the outside timer's |
 | You changed a `DASHBOARD_` secret | Run **Deploy Dashboard to GitHub Pages** again |
 | You want to pause without the dashboard | In **Actions**, run **Toggle Naukri Bot Schedule** with the box unticked. Run it ticked to resume |
 | You want the latest version | On your copy's main page, click **Sync fork**, then **Update branch** |
-| You want to stop for good | Pause the bot, delete the secrets, and remove the app from [your Google account](https://myaccount.google.com/connections) |
+| You want to stop for good | Pause the bot, delete the cron job, both GitHub tokens and the secrets, and remove the app from [your Google account](https://myaccount.google.com/connections) |
 
 Something not working? See [Troubleshooting](TROUBLESHOOTING.md).

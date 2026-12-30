@@ -5,8 +5,11 @@ For anyone who wants to understand or change the code. To install the bot, see [
 ## The path of one run
 
 ```
-naukri-scheduler.yml            GitHub starts it when it can (asked for every 30 minutes)
-  └─ naukri/scheduler.py        Is a run due? Is the bot paused?
+outside timer (cron service)    Every 30 minutes, through GitHub's API
+GitHub's own schedule           The backup: also every 30 minutes, but mostly late or dropped
+  └─ naukri-scheduler.yml
+       ├─ outside_timer.py      Logs how long the timer's token lasts. Never stops a run
+       └─ scheduler.py          Is a run due? Is the bot paused?
        └─ update-naukri-scheduled.yml
             └─ naukri-profile-update-reusable.yml
                  ├─ login_limit.py    Fewer than 4 logins in the last 24 hours?
@@ -31,6 +34,7 @@ dashboard/index.html            Reads which "Mark ..." step ran, through GitHub'
 | `results.py` | Every way a run can end |
 | `login_limit.py` | Holds back a run that would be the 5th login in 24 hours |
 | `scheduler.py` | The target times, and catching up on missed ones |
+| `outside_timer.py` | Warns before the outside timer's token expires, and when the timer goes silent |
 | `check_setup.py`, `get_gmail_token.py` | Used once, during setup |
 | `tests/` | See [Tests](#tests) |
 
@@ -38,7 +42,7 @@ dashboard/index.html            Reads which "Mark ..." step ran, through GitHub'
 
 | Workflow | Started by | Job |
 |---|---|---|
-| Naukri Scheduler | Schedule | Starts the bot when a run is due |
+| Naukri Scheduler | The outside timer, or GitHub's schedule | Starts the bot when a run is due |
 | Update Naukri Profile (Scheduled) | Naukri Scheduler | An automatic run. Disabled while the bot is paused |
 | Update Naukri Profile (Manual) | You | A run right now. Works while paused |
 | Naukri Profile Update (reusable) | The two above | The actual steps |
@@ -57,14 +61,26 @@ The target times are in `TARGETS_IST` in `naukri/scheduler.py`:
 TARGETS_IST = ("05:00", "08:30", "11:00", "14:00", "17:00")
 ```
 
-GitHub does not start scheduled jobs on time. Its documentation says they can be delayed or dropped when it is busy. Between August and December 2026 the delay ranged from 1 to 10 hours. So the bot asks for a check every 30 minutes instead of at fixed times, and each check:
+GitHub does not start scheduled jobs on time. Its documentation says they can be delayed or dropped when it is busy. Between August and December 2026 the delay ranged from 1 to 10 hours. So the bot is checked every 30 minutes instead of at fixed times, and each check:
 
 - waits, if a target time is less than 55 minutes away
 - starts a run straight away, if the last target time was missed
 - retries once, if the last run's OTP email came late
 - otherwise does nothing
 
-GitHub drops most of these checks too. From 26 to 29 December 2026 it started 3 to 5 a day instead of 48, which gave 2 or 3 updates a day. For exact times, something outside GitHub has to start **Naukri Scheduler**, for example a cron service calling GitHub's [workflow dispatch API](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event).
+GitHub drops most of its own checks too. From 26 to 29 December 2026 it started 3 to 5 a day instead of 48, which gave 2 or 3 updates a day. So a cron service outside GitHub starts **Naukri Scheduler** through the [workflow dispatch API](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event), and GitHub's schedule stays on as the backup. To set it up, see [Setup, step 9](SETUP.md#9-make-it-run-on-time). Both can run together: a check never starts a second run for the same target time, except the one retry after a late OTP.
+
+### The outside timer's token
+
+The cron service needs a GitHub token, and tokens expire. GitHub does not tell a workflow which token started it, so the service sends the end date along as `token_expires`. The workflow puts it in the run's title, and `outside_timer.py` logs one `[TIMER]` line per check:
+
+| Started by | What it logs |
+|---|---|
+| The outside timer | The end date and the days left. A warning during the last 14 days |
+| GitHub's schedule | When the outside timer last rang. A warning if that was over 2 hours ago, saying whether the token has expired |
+| You, by hand | That it was started by hand |
+
+Warnings also appear on the run's page. An expired token cannot start a run, so only GitHub's late backup checks can report it. The cron service's own failure email usually comes first.
 
 ## The login limit
 
@@ -120,7 +136,7 @@ python3 naukri/tests/test_bot.py
 python3 naukri/tests/test_schedule.py
 ```
 
-`test_bot.py` runs the real bot against a fake Naukri site, once for each way a run can end. `test_schedule.py` tests the target times and the login limit with a fake clock.
+`test_bot.py` runs the real bot against a fake Naukri site, once for each way a run can end. `test_schedule.py` tests the target times, the login limit and the outside timer's warnings with a fake clock.
 
 ## Common changes
 
@@ -128,6 +144,7 @@ python3 naukri/tests/test_schedule.py
 |---|---|
 | The times | `TARGETS_IST` in `naukri/scheduler.py`. More than 5 a day is pointless because of the login limit |
 | The login limit | `MAX_LOGINS` in `naukri/login_limit.py` |
+| When to warn about the timer's token | `WARN_DAYS` and `SILENT_AFTER` in `naukri/outside_timer.py` |
 | How long to wait for the OTP | `EMAIL_WAIT_SECONDS` in `naukri/otp.py` |
 | A result, or a new one | `naukri/results.py`, the "Mark ..." steps in the reusable workflow, and `RESULTS` in `dashboard/index.html`. All three must match |
 | The dashboard's colours | `:root` at the top of `dashboard/index.html` |

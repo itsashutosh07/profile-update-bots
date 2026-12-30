@@ -30,11 +30,16 @@ While you are signed in, your browser sends the real token to GitHub. Anyone who
 
 Someone who gets in could start, stop and cancel this repository's workflows, including turning the bot on or off. They could not read your secrets or change your code, as long as the token has only the **Actions** permission.
 
+## The outside timer's token
+
+If you use the [outside timer](docs/SETUP.md#9-make-it-run-on-time), the cron service stores a GitHub token that you cannot hide from it. Limit it to this one repository and the **Actions** permission, and give it an end date. Someone who gets it could then do the same as above, and delete run logs, but not read your secrets or change your code. The token's end date is public in the run titles. The token itself is not.
+
 ## If something leaks
 
 | What | Do this |
 |---|---|
 | Dashboard password | Regenerate the token on [GitHub's token page](https://github.com/settings/personal-access-tokens), change `DASHBOARD_PASSWORD` and `DASHBOARD_TOKEN`, then run the deploy again. Changing only the password is not enough, because an old copy of the file still opens with the old one |
+| Outside timer's token | [Replace it](docs/SETUP.md#replace-an-expired-token). The old one stops working straight away |
 | Gmail token or client secret | Remove the app from [your Google account](https://myaccount.google.com/connections), then repeat steps 2 to 4 of the [setup](docs/SETUP.md) |
 | Naukri password | Change it on Naukri, then update `NAUKRI_PASSWORD` |
 

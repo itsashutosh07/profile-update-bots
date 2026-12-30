@@ -1,11 +1,20 @@
 name: Naukri Scheduler
+# Shows the token's end date in the list of runs. naukri/outside_timer.py reads it from there.
+run-name: ${{ inputs.token_expires && format('Outside timer, token expires {0}', inputs.token_expires) || '' }}
 
 # Starts "Update Naukri Profile (Scheduled)" at the target times in naukri/scheduler.py.
 # Does nothing while that workflow is paused from the dashboard.
+# An outside timer starts it through GitHub's API (docs/SETUP.md, step 9). The schedule
+# below is the backup, because GitHub delays or drops most of its runs.
 on:
   schedule:
     - cron: '7,37 * * * *'
   workflow_dispatch:
+    inputs:
+      token_expires:
+        description: Sent by the outside timer. Leave empty when you run this by hand
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -28,4 +37,5 @@ jobs:
       - name: Start the update if one is due
         env:
           GH_TOKEN: ${{ github.token }}
+          TOKEN_EXPIRES: ${{ inputs.token_expires }}
         run: python3 naukri/scheduler.py
