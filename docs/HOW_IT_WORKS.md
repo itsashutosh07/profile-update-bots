@@ -12,7 +12,7 @@ GitHub's own schedule           The backup: also every 30 minutes, but mostly la
        └─ scheduler.py          Is a run due? Is the bot paused?
        └─ update-naukri-scheduled.yml
             └─ naukri-profile-update-reusable.yml
-                 ├─ login_limit.py    Fewer than 4 logins in the last 24 hours?
+                 ├─ login_limit.py    Counts recent logins, and may wait up to an hour
                  ├─ update.py         Log in, read the OTP, save the headline
                  └─ "Mark ..." step   Records the result
 
@@ -32,7 +32,7 @@ dashboard/index.html            Reads which "Mark ..." step ran, through GitHub'
 | `headline.py` | Saves the headline and checks that Naukri confirms it |
 | `browser.py` | Starts Chrome |
 | `results.py` | Every way a run can end |
-| `login_limit.py` | Holds back a run that would be the 5th login in 24 hours |
+| `login_limit.py` | Counts the logins of the last 24 hours. Waits, or skips the run if you turn that on |
 | `scheduler.py` | The target times, and catching up on missed ones |
 | `outside_timer.py` | Warns before the outside timer's token expires, and when the timer goes silent |
 | `check_setup.py`, `get_gmail_token.py` | Used once, during setup |
@@ -84,9 +84,9 @@ Warnings also appear on the run's page. An expired token cannot start a run, so 
 
 ## The login limit
 
-In 112 runs from November and December 2026, no login was refused with up to 3 logins in the previous 24 hours. With 4 or more, 27 of 34 were. So `login_limit.py` allows 4 in any 24 hours. It counts only the runs of the two update workflows, and its `[LIMIT]` log lines show the time of every login it counted. If a login frees up within the hour the run waits for it, otherwise it ends as **Rate limited**. This is a measurement, not a published rule, and Naukri can change it.
+In 112 runs from November and December 2026, no login was refused with up to 3 logins in the previous 24 hours. With 4 or more, 27 of 34 were. So after 4 logins in 24 hours, `login_limit.py` waits if one frees up within the hour. Otherwise the run goes ahead, and Naukri will probably refuse it. It counts only the runs of the two update workflows, and its `[LIMIT]` log lines show the time of every login it counted. This is a measurement, not a published rule, and Naukri can change it.
 
-**Test from 1 to 3 January 2027:** no run is skipped, to see how Naukri answers a 5th login. A run still waits if a login frees up within the hour. The limit comes back by itself on 4 January.
+To skip such runs instead, set `SKIP_AT_LIMIT = True` in `naukri/login_limit.py`. They then end as **Rate limited** without contacting Naukri.
 
 ## The dashboard sign-in
 
@@ -96,7 +96,7 @@ The key comes from the password (PBKDF2, 1,000,000 rounds) and needs both ML-KEM
 
 ## Run it on your computer
 
-You need Chrome. This uses a real login, which counts towards the limit of 4.
+You need Chrome. This uses a real login, which counts towards [the login limit](#the-login-limit).
 
 ```bash
 python3 -m pip install -r naukri/requirements.txt
@@ -145,7 +145,7 @@ python3 naukri/tests/test_schedule.py
 | To change | Edit |
 |---|---|
 | The times | `TARGETS_IST` in `naukri/scheduler.py`. More than 5 a day is pointless because of the login limit |
-| The login limit | `MAX_LOGINS` in `naukri/login_limit.py` |
+| The login limit | `MAX_LOGINS` and `SKIP_AT_LIMIT` in `naukri/login_limit.py` |
 | When to warn about the timer's token | `WARN_DAYS` and `SILENT_AFTER` in `naukri/outside_timer.py` |
 | How long to wait for the OTP | `EMAIL_WAIT_SECONDS` in `naukri/otp.py` |
 | A result, or a new one | `naukri/results.py`, the "Mark ..." steps in the reusable workflow, and `RESULTS` in `dashboard/index.html`. All three must match |

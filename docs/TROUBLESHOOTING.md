@@ -15,8 +15,9 @@ To see why a run ended the way it did, open it in **Actions**, click **update / 
 | Always **OTP late** | The OTP goes to another inbox, or as an SMS | The Gmail account must be the one Naukri writes to. The bot cannot read SMS |
 | `neither an OTP form nor a CAPTCHA after the password` | Usually a wrong email or password | The same line shows the text that was on the page. Check `NAUKRI_EMAIL` and `NAUKRI_PASSWORD` |
 | `could not save the headline` | Naukri probably changed its profile page | [Turn screenshots on](../SECURITY.md#what-is-public) for one run and look under **Artifacts** on its page |
-| **Rate limited** about once a day | Normal: 5 time slots, 4 logins allowed | Nothing |
-| **CAPTCHA** or **Login refused** for days | Naukri distrusts these logins | Pause the bot for a day and log in once yourself |
+| **Login refused** or **CAPTCHA** about once a day | Normal: Naukri usually refuses the 5th login within 24 hours | Nothing, or [skip that run](HOW_IT_WORKS.md#the-login-limit) |
+| **Rate limited** | Naukri said too many OTPs were requested, or the bot was set to skip the run | Nothing |
+| **CAPTCHA** or **Login refused** on every run for days | Naukri distrusts these logins | Pause the bot for a day and log in once yourself |
 
 ## The schedule
 

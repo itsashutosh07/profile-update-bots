@@ -11,7 +11,7 @@ import re
 from datetime import datetime
 
 SUCCESS = "SUCCESS"                  # Headline saved
-RATE_LIMITED = "RATE_LIMITED"        # Already 4 logins in 24h; the next target tries again
+RATE_LIMITED = "RATE_LIMITED"        # Naukri says its OTP limit is reached, or login_limit.py skipped the run
 CAPTCHA_BLOCKED = "CAPTCHA_BLOCKED"  # Naukri asked for a CAPTCHA; the next target tries again
 LOGIN_REFUSED = "LOGIN_REFUSED"      # Naukri rejected a correct login ("Oops"); the next target tries again
 OTP_LATE = "OTP_LATE"                # OTP email did not arrive in time; the scheduler retries once

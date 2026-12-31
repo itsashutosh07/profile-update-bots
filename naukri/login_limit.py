@@ -1,9 +1,10 @@
 """
-Hold back a run when another login would exceed Naukri's limit.
+Count recent logins, and wait when Naukri would probably refuse another one.
 
 Naukri usually answers a 5th login within 24 hours with "Oops! something went wrong"
-or a CAPTCHA (measurements: docs/HOW_IT_WORKS.md). So allow at most 4 per rolling
-24 hours: wait if a login frees up within the hour, otherwise skip the run.
+or a CAPTCHA (measurements: docs/HOW_IT_WORKS.md). After 4 logins in 24 hours, a run
+waits if one frees up within the hour. Otherwise it goes ahead anyway, unless
+SKIP_AT_LIMIT is True: then the run is skipped.
 
 Runs before the bot in GitHub Actions, standard library only. If the GitHub API
 cannot be read, the run is allowed.
@@ -16,13 +17,10 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 MAX_LOGINS = 4
+SKIP_AT_LIMIT = False
 WINDOW = timedelta(hours=24)
 MAX_WAIT = timedelta(hours=1)
 IST = timezone(timedelta(hours=5, minutes=30))
-# Test: from 1 to 3 January 2027 no run is skipped, to see how Naukri answers a 5th login.
-# Remove this and its use in main() afterwards.
-TEST_START = datetime(2027, 1, 1, tzinfo=IST)
-TEST_END = datetime(2027, 1, 4, tzinfo=IST)
 WORKFLOWS = (
     "update-naukri-scheduled.yml",
     "update-profile.yml",
@@ -79,10 +77,10 @@ def main():
         free_at = logins[-MAX_LOGINS] + WINDOW
         free_at_text = f"{free_at.astimezone(IST):%d %b %H:%M} IST"
         if free_at - now > MAX_WAIT:
-            if TEST_START <= now < TEST_END:
-                print("[LIMIT] Limit reached, but going ahead: no run is skipped from 1 to 3 January 2027")
-                return
-            break
+            if SKIP_AT_LIMIT:
+                break
+            print("[LIMIT] Going ahead anyway. Naukri may refuse this login")
+            return
         print(f"[LIMIT] Waiting for the next free login at {free_at_text}", flush=True)
         time.sleep((free_at - now).total_seconds() + 5)
 

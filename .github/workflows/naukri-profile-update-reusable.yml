@@ -83,7 +83,7 @@ jobs:
 
       - name: Mark as Rate Limited
         if: always() && env.BOT_STATUS == 'RATE_LIMITED'
-        run: echo "Already 4 logins in 24 hours. The next target time tries again."
+        run: echo "Too many logins in 24 hours. The next target time tries again."
 
       - name: Mark as CAPTCHA blocked
         if: always() && env.BOT_STATUS == 'CAPTCHA_BLOCKED'

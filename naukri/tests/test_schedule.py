@@ -208,16 +208,16 @@ class LoginLimit(unittest.TestCase):
         # 25 December 2026: run #11 came 9 minutes too early and got a CAPTCHA
         self.check("25 Dec 08:21", ["24 Dec 08:30", "24 Dec 17:42", "24 Dec 21:08", "24 Dec 23:00"], True, 9)
 
-    def test_skips_when_the_wait_is_long(self):
-        self.check("05 Jan 17:00", ["05 Jan 05:00", "05 Jan 08:30", "05 Jan 11:00", "05 Jan 14:00"], False)
+    def test_goes_ahead_when_the_wait_is_long(self):
+        self.assertFalse(login_limit.SKIP_AT_LIMIT)
+        self.check("05 Jan 17:00", ["05 Jan 05:00", "05 Jan 08:30", "05 Jan 11:00", "05 Jan 14:00"], True)
 
-    def test_nothing_is_skipped_from_1_to_3_january(self):
-        self.check("02 Jan 17:00", ["02 Jan 05:00", "02 Jan 08:30", "02 Jan 11:00", "02 Jan 14:00"], True)
-        self.check("03 Jan 23:59", ["03 Jan 05:00", "03 Jan 08:30", "03 Jan 11:00", "03 Jan 14:00"], True)
-        self.check("02 Jan 05:00", ["01 Jan 05:01", "01 Jan 08:30", "01 Jan 11:00", "01 Jan 14:00"], True, 1)
-
-    def test_skips_again_from_4_january(self):
-        self.check("04 Jan 00:00", ["03 Jan 05:00", "03 Jan 08:30", "03 Jan 11:00", "03 Jan 14:00"], False)
+    def test_can_be_set_to_skip(self):
+        login_limit.SKIP_AT_LIMIT = True
+        try:
+            self.check("05 Jan 17:00", ["05 Jan 05:00", "05 Jan 08:30", "05 Jan 11:00", "05 Jan 14:00"], False)
+        finally:
+            login_limit.SKIP_AT_LIMIT = False
 
     def test_scheduler_checks_cannot_hide_logins(self):
         FakeWorld("05 Jan 17:00", [(t, OK) for t in ("05 Jan 05:00", "05 Jan 08:30", "05 Jan 11:00", "05 Jan 14:00")])
