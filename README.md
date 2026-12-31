@@ -31,7 +31,7 @@ No server, credit card or coding is needed.
 ## What to expect
 
 - **2 to 4 updates a day.** The bot aims for 5:00 AM, 8:30 AM, 11:00 AM, 2:00 PM and 5:00 PM IST, but GitHub often starts scheduled jobs hours late. In the last week of December 2026 that meant 2 or 3 updates a day. The free [outside timer](docs/SETUP.md#9-make-it-run-on-time) is there to fix this.
-- **Never more than 4 logins in 24 hours.** Naukri starts refusing logins around the 5th, so the bot holds itself back.
+- **Never more than 4 logins in 24 hours.** Naukri starts refusing logins around the 5th, so the bot holds itself back. This limit is off from 1 to 3 January 2027 for a test.
 - **Some runs won't update your profile,** for example when Naukri shows a CAPTCHA. The bot tries again at the next time by itself.
 
 | Result | What happened | What to do |

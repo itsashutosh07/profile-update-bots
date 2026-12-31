@@ -86,6 +86,8 @@ Warnings also appear on the run's page. An expired token cannot start a run, so 
 
 In 112 runs from November and December 2026, no login was refused with up to 3 logins in the previous 24 hours. With 4 or more, 27 of 34 were. So `login_limit.py` allows 4 in any 24 hours. It counts only the runs of the two update workflows, and its `[LIMIT]` log lines show the time of every login it counted. If a login frees up within the hour the run waits for it, otherwise it ends as **Rate limited**. This is a measurement, not a published rule, and Naukri can change it.
 
+**Test from 1 to 3 January 2027:** no run is skipped, to see how Naukri answers a 5th login. A run still waits if a login frees up within the hour. The limit comes back by itself on 4 January.
+
 ## The dashboard sign-in
 
 GitHub Pages has no server to check a password. Instead, the deploy encrypts a GitHub token with your username and password and publishes only the result. Signing in decrypts it in your browser, where it stays in memory for one change or 10 minutes.

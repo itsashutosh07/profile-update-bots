@@ -19,6 +19,10 @@ MAX_LOGINS = 4
 WINDOW = timedelta(hours=24)
 MAX_WAIT = timedelta(hours=1)
 IST = timezone(timedelta(hours=5, minutes=30))
+# Test: from 1 to 3 January 2027 no run is skipped, to see how Naukri answers a 5th login.
+# Remove this and its use in main() afterwards.
+TEST_START = datetime(2027, 1, 1, tzinfo=IST)
+TEST_END = datetime(2027, 1, 4, tzinfo=IST)
 WORKFLOWS = (
     "update-naukri-scheduled.yml",
     "update-profile.yml",
@@ -75,6 +79,9 @@ def main():
         free_at = logins[-MAX_LOGINS] + WINDOW
         free_at_text = f"{free_at.astimezone(IST):%d %b %H:%M} IST"
         if free_at - now > MAX_WAIT:
+            if TEST_START <= now < TEST_END:
+                print("[LIMIT] Limit reached, but going ahead: no run is skipped from 1 to 3 January 2027")
+                return
             break
         print(f"[LIMIT] Waiting for the next free login at {free_at_text}", flush=True)
         time.sleep((free_at - now).total_seconds() + 5)
