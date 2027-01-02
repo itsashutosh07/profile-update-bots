@@ -24,8 +24,9 @@ To see why a run ended the way it did, open it in **Actions**, click **update / 
 | What you see | Why | Fix |
 |---|---|---|
 | No automatic runs at all | The schedule is off in new copies | [Step 7](SETUP.md#7-turn-on-the-schedule) |
-| Runs come hours late, or only 2 or 3 a day | GitHub delays and drops scheduled jobs | Add the [outside timer](SETUP.md#9-make-it-run-on-time). If you have it, see the next section |
+| Only 1 or 2 automatic runs a day | GitHub delays and drops scheduled jobs | Add the [outside timer](SETUP.md#9-make-it-run-on-time). If you have it, see the next section |
 | `Scheduled updates are paused` in the scheduler's log | The bot is paused | Resume it from the dashboard, or run **Toggle Naukri Bot Schedule** with the box ticked |
+| `The 17:00 run was missed over an hour ago - skipping it` | The bot was paused or no check came in time. Older missed runs are not made up | Nothing, the next time runs as usual |
 | It stopped after about two months | GitHub switches off schedules after 60 quiet days | Enable **Naukri Scheduler** and **Keep Schedule Alive** again |
 
 ## The outside timer

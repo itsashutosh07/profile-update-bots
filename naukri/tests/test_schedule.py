@@ -103,13 +103,20 @@ class Scheduler(unittest.TestCase):
     def test_catches_up_a_missed_target(self):
         self.check("05 Jan 14:10", [("05 Jan 11:00", OK)], ["14:10"])
 
-    def test_catches_up_even_hours_later(self):
-        self.check("05 Jan 21:00", [("05 Jan 14:00", OK)], ["21:00"])
-        self.check("06 Jan 02:00", [("05 Jan 21:00", OK)], [])
+    def test_makes_up_a_missed_target_for_one_hour(self):
+        # Switched on at 17:50: the next check starts just after 18:00
+        self.check("05 Jan 18:01", [("05 Jan 14:00", OK)], ["18:01"])
+        self.check("05 Jan 18:30", [("05 Jan 14:00", OK)], [])
+        self.check("06 Jan 02:00", [("05 Jan 14:00", OK)], [])
+
+    def test_an_old_missed_target_does_not_block_the_next_one(self):
+        self.check("05 Jan 10:30", [("05 Jan 05:00", OK)], ["11:00"])
+        self.check("06 Jan 04:30", [("05 Jan 14:00", OK)], ["05:00"])
 
     def test_retries_a_late_otp_once(self):
         self.check("05 Jan 11:40", [("05 Jan 11:00", LATE)], ["11:40"])
-        self.check("05 Jan 12:10", [("05 Jan 11:00", LATE), ("05 Jan 11:40", LATE)], [])
+        self.check("05 Jan 12:00", [("05 Jan 11:00", LATE), ("05 Jan 11:40", LATE)], [])
+        self.check("05 Jan 12:30", [("05 Jan 11:00", LATE)], [])
 
     def test_does_not_retry_captcha_or_a_running_update(self):
         self.check("05 Jan 11:40", [("05 Jan 11:00", CAPTCHA)], [])

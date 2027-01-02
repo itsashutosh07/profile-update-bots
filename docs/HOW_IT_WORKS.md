@@ -33,7 +33,7 @@ dashboard/index.html            Reads which "Mark ..." step ran, through GitHub'
 | `browser.py` | Starts Chrome |
 | `results.py` | Every way a run can end |
 | `login_limit.py` | Counts the logins of the last 24 hours. Waits, or skips the run if you turn that on |
-| `scheduler.py` | The target times, and catching up on missed ones |
+| `scheduler.py` | The target times, and making up a missed one |
 | `outside_timer.py` | Warns before the outside timer's token expires, and when the timer goes silent |
 | `check_setup.py`, `get_gmail_token.py` | Used once, during setup |
 | `tests/` | See [Tests](#tests) |
@@ -64,11 +64,13 @@ TARGETS_IST = ("05:00", "08:30", "11:00", "14:00", "17:00")
 GitHub does not start scheduled jobs on time. Its documentation says they can be delayed or dropped when it is busy. Between August and December 2026 the delay ranged from 1 to 10 hours. So the bot is checked every 30 minutes instead of at fixed times, and each check:
 
 - waits, if a target time is less than 55 minutes away
-- starts a run straight away, if the last target time was missed
-- retries once, if the last run's OTP email came late
+- starts a run straight away, if a target time was missed in the last hour
+- retries once within that hour, if the run's OTP email came late
 - otherwise does nothing
 
-GitHub drops most of its own checks too. From 26 to 29 December 2026 it started 3 to 5 a day instead of 48, which gave 2 or 3 updates a day. So a cron service outside GitHub starts **Naukri Scheduler** through the [workflow dispatch API](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event), and GitHub's schedule stays on as the backup. To set it up, see [Setup, step 9](SETUP.md#9-make-it-run-on-time). Both can run together: a check never starts a second run for the same target time, except the one retry after a late OTP.
+An older missed time is skipped, for example after you resume a paused bot. Its login would count towards [the login limit](#the-login-limit) and could cost the next day an update. The limit is `MAKE_UP` in `scheduler.py`: one hour, plus 5 minutes because checks start a little late.
+
+GitHub drops most of its own checks too. From 26 to 29 December 2026 it started 3 to 5 a day instead of 48, which gave 2 or 3 updates a day even though missed times were then made up hours later. With the one-hour limit, such checks alone would give about 1 or 2 (an estimate). So a cron service outside GitHub starts **Naukri Scheduler** through the [workflow dispatch API](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event), and GitHub's schedule stays on as the backup. To set it up, see [Setup, step 9](SETUP.md#9-make-it-run-on-time). Both can run together: a check never starts a second run for the same target time, except the one retry after a late OTP.
 
 ### The outside timer's token
 

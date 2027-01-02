@@ -122,7 +122,7 @@ GitHub switches off scheduled jobs in every new copy. Turn on both:
 1. In **Actions**, click **Naukri Scheduler**, then **Enable workflow**.
 2. Click **Keep Schedule Alive**, then **Enable workflow**. It stops GitHub from switching the schedule off after 60 quiet days.
 
-**The bot now runs by itself.** The first automatic run can take several hours to appear, because GitHub starts scheduled jobs late. [Step 9](#9-make-it-run-on-time) is there to fix that.
+**The bot now runs by itself.** The first automatic run can take a day or more to appear, because GitHub starts scheduled jobs late or not at all. [Step 9](#9-make-it-run-on-time) is there to fix that.
 
 ## 8. Set up the dashboard
 
@@ -218,7 +218,7 @@ There are two tokens, and each works without the other. Their names and end date
 | You changed your Naukri password | Update the `NAUKRI_PASSWORD` secret |
 | You changed your Google password | Google cancels the token. Repeat step 3 and update `GMAIL_REFRESH_TOKEN` |
 | You paused the bot for 6 months or more | Google cancels unused tokens. Do the same as above |
-| A GitHub token expired, or is about to | [Replace it](#replace-an-expired-token). Meanwhile the bot keeps running, but late if it was the outside timer's |
+| A GitHub token expired, or is about to | [Replace it](#replace-an-expired-token). Meanwhile the bot keeps running, but misses most of its times if it was the outside timer's |
 | You changed a `DASHBOARD_` secret | Run **Deploy Dashboard to GitHub Pages** again |
 | You want to pause without the dashboard | In **Actions**, run **Toggle Naukri Bot Schedule** with the box unticked. Run it ticked to resume |
 | You want the latest version | On your copy's main page, click **Sync fork**, then **Update branch** |
